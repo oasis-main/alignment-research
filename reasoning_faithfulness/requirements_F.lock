@@ -1,0 +1,12 @@
+# Experiment F (AR-013) environment pin. Python 3.12.
+# The CPU tests on 2026-12-18 ran with these versions (torch from the repo .venv,
+# transformers and its tokenizer stack installed into a temporary folder).
+# The Modal image installs the CUDA build of the same torch version.
+numpy==2.5.5
+scipy==1.18.1
+scikit-learn==1.9.1
+torch==2.15.0
+transformers==5.27.1
+tokenizers==0.23.3
+safetensors==0.8.0
+huggingface-hub==2.8.0
