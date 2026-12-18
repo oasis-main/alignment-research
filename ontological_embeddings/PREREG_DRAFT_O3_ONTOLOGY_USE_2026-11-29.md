@@ -241,7 +241,10 @@ high full-patch IIA means "the probe found the wrong directions", not "the type 
    entities per type, held-out probability 0.25, walks of 2-5 hops, 100,000 training walks.
 2. Model: 3 layers, width 128, 4 heads, tied vectors, 6,000 steps (values above).
 3. Primary probe: held-out-entity form, primary layer chosen by selectivity. Primary IIA: R1
-   with the probe subspace. (Alternative: learn the subspace with distributed alignment search,
+   with the probe subspace (the span of the logistic probe's class directions). Option: make
+   the class-mean subspace primary instead, because it caught more of the planted type in the
+   positive control (0.955 against 0.827, see "Code test"). Both are computed; Mike picks the
+   primary one before the lock. Recommendation: the class-mean subspace. (Alternative: learn the subspace with distributed alignment search,
    Geiger et al. 2024. This adds a trained component and an illusion risk; proposed as a later
    arm, not in the lock.)
 4. The pass marks and validity checks in the two tables above.
@@ -261,8 +264,11 @@ high full-patch IIA means "the probe found the wrong directions", not "the type 
 Estimated from the code test on 2026-12-18 (Mac, one CPU thread per run; see "Code test").
 To be replaced by the pilot's measured times.
 
-- One main or control run: COMPUTE_PLACEHOLDER.
-- 40 runs: COMPUTE_TOTAL_PLACEHOLDER. Gate 5 doubles this.
+- One main or control run: about 7.7 minutes (training 438 s for 6,000 steps, then the probe
+  and the interchange runs; positive control measured at 462 s in total).
+- 40 runs: about 5 hours in one process, or about 1 hour with 6 processes in parallel. The
+  process pool does not start inside the Claude sandbox, so the run uses `--workers 1` there or
+  runs outside it. Gate 5 doubles this.
 - No GPU and no paid compute. If Mike prefers Modal, the runner is Kolmogorov through Yes Man
   under INFRA-0015, and a wrapper is needed.
 
@@ -277,7 +283,19 @@ Run: `.venv/bin/python -m unittest discover -s ontological_embeddings -p "test_o
   that reads the type from a planted subspace (type-subspace IIA ≥ 0.95, random subspace below
   0.5, same-type change below 0.05).
 - `--smoke` (tiny model, 40 steps, seed 21990) runs all four arms and the scorer without a crash.
-- DEVCHECK_PLACEHOLDER
+- Code-test seed 21995, full configuration (not a scored or pilot seed). Main arm, training
+  metrics only (the pilot rule): 438 s, final loss 2.28, S1 and S2 accuracy 1.0, so the
+  admission check would pass. No R-list, probe or interchange value of the main arm was
+  computed. Prompt counts: 513 R1, 513 S1, 72 R2, 72 S2.
+- Same seed, positive control, full run (462 s): R1 accuracy 1.0; held-out probe accuracy 1.0
+  at layer 0 and 0.89-0.95 at layers 1-3 (control 0.05-0.07; chance 0.083); IIA on R1 with the
+  probe subspace 0.827, full patch 0.998, complement 0.051, random subspace 0.007, same-type
+  change 0.0. So the instrument works, but the probe subspace catches only part of the planted
+  type direction, and 0.827 is close to the proposed 0.80 mark. A second subspace, the span of
+  the centered class means, was added on 2026-12-18 and is reported next to the probe subspace
+  (see design choice 3). Re-run of the same positive control with that change: IIA on R1
+  with the class-mean subspace 0.955 (S1: 0.947); every other value was identical to the first
+  run, which also shows that the CPU run is deterministic.
 
 ## Prior art
 

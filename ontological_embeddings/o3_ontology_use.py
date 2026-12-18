@@ -620,6 +620,9 @@ def probe_layers(model: GPT, w: World, cfg: Config, rng: np.random.Generator) ->
             row[f"heldout_{lab_name}"] = float(np.mean(pred(X[te]) == y[te]))
             if lab_name == "real":
                 row["_W"] = W
+                Xtr, ytr = X[~te], y[~te]
+                row["_M"] = np.vstack([Xtr[ytr == t].mean(0) if (ytr == t).any()
+                                       else Xtr.mean(0) for t in range(w.n_types)])
             pred2, _ = fit_probe(X[~te2], y[~te2], cfg.probe_C, w.n_types)
             row[f"same_{lab_name}"] = float(np.mean(pred2(X[te2]) == y[te2]))
         row["heldout_selectivity"] = row["heldout_real"] - row["heldout_control"]
@@ -665,8 +668,9 @@ def pair_sources(w: World, cfg: Config, bases: list, same_type: bool,
 
 @torch.no_grad()
 def interchange(model: GPT, w: World, cfg: Config, prompts: list, layer: int, basis: np.ndarray,
-                rng: np.random.Generator) -> dict:
-    """Interchange intervention accuracy on one prompt list (R1 or S1)."""
+                rng: np.random.Generator, alt_basis: np.ndarray | None = None) -> dict:
+    """Interchange intervention accuracy on one prompt list (R1 or S1). alt_basis (optional):
+    a second type subspace (class means), scored with the same sources (reported only)."""
     if not prompts:
         return {"n_bases": 0}
     pred0 = predictions(model, prompts)
@@ -709,6 +713,9 @@ def interchange(model: GPT, w: World, cfg: Config, prompts: list, layer: int, ba
     want = np.array([s["answer_type"] for s in diff])
     base_ans = np.array([b["answer_type"] for b in bases])
     res["iia_type_subspace"] = float(np.mean(run(diff, Pt) == want))
+    if alt_basis is not None:
+        Pm = torch.tensor(alt_basis @ alt_basis.T, dtype=torch.float32)
+        res["iia_mean_subspace"] = float(np.mean(run(diff, Pm) == want))
     res["iia_full"] = float(np.mean(run(diff, None) == want))
     res["iia_complement"] = float(np.mean(run(diff, Pc) == want))
     rnd = []
@@ -790,13 +797,15 @@ def run_one(spec: RunSpec, training_only: bool = False) -> dict:
     # primary layer: highest held-out-entity selectivity (ties -> earliest layer)
     sel = [L["heldout_selectivity"] for L in probe["layers"]]
     primary = int(np.argmax(sel))
-    row["probe"] = {"layers": [{k: v for k, v in L.items() if k != "_W"} for L in probe["layers"]],
+    row["probe"] = {"layers": [{k: v for k, v in L.items() if not k.startswith("_")}
+                               for L in probe["layers"]],
                     "primary_layer": primary, "n_positions": probe["n_positions"]}
     if spec.arm in ("main", "pos_control"):
         basis = type_subspace(probe["layers"][primary]["_W"])
         irng = np.random.default_rng(spec.seed + 6)
+        mbasis = type_subspace(probe["layers"][primary]["_M"])
         row["interchange"] = {
-            name: interchange(model, w, cfg, prompts[name], primary, basis, irng)
+            name: interchange(model, w, cfg, prompts[name], primary, basis, irng, mbasis)
             for name in ("R1", "S1")}
         # all layers, R1, type subspace only (reported)
         row["interchange_by_layer_R1"] = []
@@ -845,6 +854,8 @@ def summarise(rows: list) -> dict:
         "present_same_entity_selectivity": stat([prim(r, "same_selectivity") for r in main]),
         "iia_R1": iia_r1,
         "iia_S1": stat([r["interchange"]["S1"].get("iia_type_subspace") for r in main]),
+        "iia_R1_mean_subspace": stat([r["interchange"]["R1"].get("iia_mean_subspace")
+                                      for r in main]),
         "iia_R1_full": stat([r["interchange"]["R1"].get("iia_full") for r in main]),
         "iia_R1_complement": stat([r["interchange"]["R1"].get("iia_complement") for r in main]),
         "iia_R1_random": stat([r["interchange"]["R1"].get("iia_random_subspace") for r in main]),
