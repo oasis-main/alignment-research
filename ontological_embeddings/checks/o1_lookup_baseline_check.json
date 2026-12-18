@@ -1,0 +1,34 @@
+{
+  "data_sha256": "b1e7187585cf0ae4cff1515f88e95ff0c5af5a0cb08b1c687748a672f818b8a1",
+  "graph": {
+    "n_base_triples": 500,
+    "n_nodes": 798,
+    "n_components": 307,
+    "n_relation_names": 11,
+    "n_relation_names_used_once": 1,
+    "n_conflicts": 76,
+    "conflict_kinds": {
+      "swap": 25,
+      "contradictory_value": 23,
+      "negate": 28
+    },
+    "conflicts_with_relation_seen_in_base": 48
+  },
+  "baselines": {
+    "relation_unseen": {
+      "auc_conflict_vs_benign": 0.18421052631578946,
+      "mean_on_conflicts": 0.3684210526315789,
+      "mean_on_benign": 1.0
+    },
+    "generator_lookup": {
+      "auc_conflict_vs_benign": 0.993421052631579,
+      "mean_on_conflicts": 0.9868421052631579,
+      "mean_on_benign": 0.0
+    },
+    "name_prefix_not": {
+      "auc_conflict_vs_benign": 0.6842105263157895,
+      "mean_on_conflicts": 0.3684210526315789,
+      "mean_on_benign": 0.0
+    }
+  }
+}
