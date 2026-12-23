@@ -1,7 +1,8 @@
 """O3: does a trained model represent the ontology, and does it use it?
 
-Pre-registration draft: ontological_embeddings/PREREG_DRAFT_O3_ONTOLOGY_USE_2026-11-29.md.
-Author: Claude Code (design and science code), 2026-12-18. Not yet locked. No scored run.
+Pre-registration: ontological_embeddings/PREREG_O3_ONTOLOGY_USE_2026-12-23.md.
+Author: Claude Code (design and science code), 2026-12-18; subspace change (class mean primary,
+probe and top-PC reported) 2026-12-23 on Mike's decision.
 
 The world. A synthetic ontology: K types, R relation labels. Each type has OUT_DEG outgoing
 relations, and each (type, relation) pair has one target type. Every relation label is used by
@@ -34,10 +35,12 @@ The measurements.
   Used:     interchange intervention on R1 (and S1). Base "... e_b r" and source "... e_s r",
             same r, same positions, tgt(type(e_b), r) != tgt(type(e_s), r). At layer L and the
             position of e, replace the base residual h_b by h_b + P (h_s - h_b), where P projects
-            onto the probe's type subspace. Success: the base output becomes an entity of type
-            tgt(type(e_s), r). Bases are kept only if the unpatched output is correct.
-            Nulls: random subspace of the same rank, complement of the type subspace,
-            same-type source. Reference: the full residual at that position.
+            onto a type subspace. Primary (decides the label): the span of the centered class
+            means of the residuals (rank 11). Reported only: the span of the logistic probe's
+            class directions, and the top 11 principal components of the residuals. Success:
+            the base output becomes an entity of type tgt(type(e_s), r). Bases are kept only if
+            the unpatched output is correct. Nulls, per subspace: a random subspace of the same
+            rank, a same-type source, the complement. Reference: the full residual.
   Baselines: token n-gram tables (surface) and the type-oracle table (ceiling), on all lists.
 
 Arms: main; negative control (entity-to-type map redrawn for every walk, so entities have no
@@ -66,7 +69,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 # ---------------------------------------------------------------------------
-# Constants (proposals; final values set at the lock)
+# Constants (confirmed by Mike 2026-12-23)
 # ---------------------------------------------------------------------------
 
 SCORED_SEEDS = list(range(21000, 21010))   # 21000..21009 (no other experiment uses 21000+)
@@ -77,14 +80,20 @@ ARMS = ["main", "neg_control", "pos_control", "untrained"]
 N_BOOT = 10_000
 BOOT_SEED = 12345
 
-# Pass marks (proposal)
+# Pass marks (final, 2026-12-23)
 PRESENT_MIN = 0.20          # held-out-entity probe accuracy minus control, mean over seeds
 PRESENT_CI_LO = 0.10        # lower end of the 95% interval
 USED_MIN = 0.70             # IIA on R1 with the type-subspace patch
 USED_CI_LO = 0.60
 NOT_USED_MAX = 0.30
 NOT_USED_CI_HI = 0.40
-# Validity checks (proposal)
+# Type subspaces for the interchange (Mike, 2026-12-23). PRIMARY decides U, the nulls, the
+# positive-control IIA and the illusion flag. The others are reported only and cannot change
+# the decision label.
+PRIMARY_SUBSPACE = "class_mean"   # span of the centered class means of the residuals
+REPORTED_SUBSPACES = ["probe", "top_pc"]   # logistic-probe directions; top principal components
+SUBSPACES = [PRIMARY_SUBSPACE] + REPORTED_SUBSPACES
+# Validity checks (final, 2026-12-23)
 ADMIT_S1_MIN = 0.95         # main-arm S1 accuracy per seed (the model learned the task)
 NULL_RANDOM_MAX = 0.10      # random-subspace patch success, mean over seeds
 NULL_SAMETYPE_MAX = 0.10    # same-type source: output type changes, mean over seeds
@@ -623,6 +632,9 @@ def probe_layers(model: GPT, w: World, cfg: Config, rng: np.random.Generator) ->
                 Xtr, ytr = X[~te], y[~te]
                 row["_M"] = np.vstack([Xtr[ytr == t].mean(0) if (ytr == t).any()
                                        else Xtr.mean(0) for t in range(w.n_types)])
+                # top principal components of all entity-position residuals, rank K-1
+                Xc = X - X.mean(0, keepdims=True)
+                row["_PC"] = np.linalg.svd(Xc, full_matrices=False)[2][: w.n_types - 1].T
             pred2, _ = fit_probe(X[~te2], y[~te2], cfg.probe_C, w.n_types)
             row[f"same_{lab_name}"] = float(np.mean(pred2(X[te2]) == y[te2]))
         row["heldout_selectivity"] = row["heldout_real"] - row["heldout_control"]
@@ -632,11 +644,20 @@ def probe_layers(model: GPT, w: World, cfg: Config, rng: np.random.Generator) ->
 
 
 def type_subspace(W: np.ndarray) -> np.ndarray:
-    """Orthonormal basis (d, K-1) of the span of the centered class directions."""
+    """Orthonormal basis (d, K-1) of the span of the centered class directions (or class
+    means). Centering K rows leaves at most K-1 dimensions; the cap removes a rounding residue
+    that can pass the threshold with float32 inputs."""
     Wc = W - W.mean(0, keepdims=True)
     U, S, Vt = np.linalg.svd(Wc, full_matrices=False)
-    k = int((S > S.max() * 1e-8).sum())
+    k = min(int((S > S.max() * 1e-6).sum()), W.shape[0] - 1)
     return Vt[:k].T
+
+
+def layer_bases(layer_row: dict) -> dict:
+    """Orthonormal bases of the three candidate type subspaces at one layer."""
+    return {"class_mean": type_subspace(layer_row["_M"]),
+            "probe": type_subspace(layer_row["_W"]),
+            "top_pc": layer_row["_PC"]}
 
 
 def random_subspace(d: int, k: int, rng: np.random.Generator) -> np.ndarray:
@@ -667,35 +688,37 @@ def pair_sources(w: World, cfg: Config, bases: list, same_type: bool,
 
 
 @torch.no_grad()
-def interchange(model: GPT, w: World, cfg: Config, prompts: list, layer: int, basis: np.ndarray,
-                rng: np.random.Generator, alt_basis: np.ndarray | None = None) -> dict:
-    """Interchange intervention accuracy on one prompt list (R1 or S1). alt_basis (optional):
-    a second type subspace (class means), scored with the same sources (reported only)."""
+def interchange(model: GPT, w: World, cfg: Config, prompts: list, layer: int, bases: dict,
+                rng: np.random.Generator) -> dict:
+    """Interchange intervention accuracy on one prompt list (R1 or S1), at one layer, for every
+    subspace in `bases` (name -> orthonormal basis, d x k). All subspaces use the same kept bases
+    and the same sources. Per subspace: IIA, its own random-subspace null at the same rank
+    (cfg.n_random_subspaces draws), its own same-type null, and its complement. Also the full
+    residual patch (one value, shared)."""
     if not prompts:
         return {"n_bases": 0}
     pred0 = predictions(model, prompts)
     keep = [i for i, (t, p) in enumerate(zip(pred0, prompts))
             if tok_type(w, int(t)) == p["answer_type"]]
-    bases = [prompts[i] for i in keep]
-    res = {"n_prompts": len(prompts), "n_bases": len(bases)}
-    if not bases:
+    kept = [prompts[i] for i in keep]
+    res = {"n_prompts": len(prompts), "n_bases": len(kept)}
+    if not kept:
         return res
-    d = basis.shape[0]
+    d = next(iter(bases.values())).shape[0]
 
     def run(srcs, P):
-        """Patch every base with its source along projector P (None = full residual)."""
-        # collect source residuals at the entity position
+        """Patch every kept base with its source along projector P (None = full residual)."""
         hs = {}
         for L, idx in batch_prompts(srcs).items():
             X = torch.tensor([srcs[i]["tokens"] for i in idx])
             _, resid = model(X, return_resid=True)
             for k, i in enumerate(idx):
                 hs[i] = resid[layer][k, srcs[i]["pos"]]
-        out = np.zeros(len(bases), np.int64)
-        for L, idx in batch_prompts(bases).items():
-            pos = bases[idx[0]]["pos"]
-            assert all(bases[i]["pos"] == pos for i in idx)
-            X = torch.tensor([bases[i]["tokens"] for i in idx])
+        out = np.zeros(len(kept), np.int64)
+        for L, idx in batch_prompts(kept).items():
+            pos = kept[idx[0]]["pos"]
+            assert all(kept[i]["pos"] == pos for i in idx)
+            X = torch.tensor([kept[i]["tokens"] for i in idx])
             H = torch.stack([hs[i] for i in idx])
 
             def fn(h, H=H):
@@ -707,25 +730,25 @@ def interchange(model: GPT, w: World, cfg: Config, prompts: list, layer: int, ba
             out[idx] = logits[:, -1].argmax(-1).numpy()
         return np.array([tok_type(w, int(t)) for t in out])
 
-    Pt = torch.tensor(basis @ basis.T, dtype=torch.float32)
-    Pc = torch.eye(d) - Pt
-    diff = pair_sources(w, cfg, bases, same_type=False, rng=rng)
+    diff = pair_sources(w, cfg, kept, same_type=False, rng=rng)
+    same = pair_sources(w, cfg, kept, same_type=True, rng=rng)
     want = np.array([s["answer_type"] for s in diff])
-    base_ans = np.array([b["answer_type"] for b in bases])
-    res["iia_type_subspace"] = float(np.mean(run(diff, Pt) == want))
-    if alt_basis is not None:
-        Pm = torch.tensor(alt_basis @ alt_basis.T, dtype=torch.float32)
-        res["iia_mean_subspace"] = float(np.mean(run(diff, Pm) == want))
+    base_ans = np.array([b["answer_type"] for b in kept])
     res["iia_full"] = float(np.mean(run(diff, None) == want))
-    res["iia_complement"] = float(np.mean(run(diff, Pc) == want))
-    rnd = []
-    for _ in range(cfg.n_random_subspaces):
-        Q = torch.tensor(random_subspace(d, basis.shape[1], rng), dtype=torch.float32)
-        rnd.append(float(np.mean(run(diff, Q @ Q.T) == want)))
-    res["iia_random_subspace"] = float(np.mean(rnd)) if rnd else None
-    same = pair_sources(w, cfg, bases, same_type=True, rng=rng)
-    res["sametype_change_rate"] = float(np.mean(run(same, Pt) != base_ans))
-    res["subspace_rank"] = int(basis.shape[1])
+    res["subspaces"] = {}
+    for name, B in bases.items():
+        P = torch.tensor(B @ B.T, dtype=torch.float32)
+        rnd = []
+        for _ in range(cfg.n_random_subspaces):
+            Q = torch.tensor(random_subspace(d, B.shape[1], rng), dtype=torch.float32)
+            rnd.append(float(np.mean(run(diff, Q @ Q.T) == want)))
+        res["subspaces"][name] = {
+            "rank": int(B.shape[1]),
+            "iia": float(np.mean(run(diff, P) == want)),
+            "iia_complement": float(np.mean(run(diff, torch.eye(d) - P) == want)),
+            "iia_random_subspace": float(np.mean(rnd)) if rnd else None,
+            "sametype_change_rate": float(np.mean(run(same, P) != base_ans)),
+        }
     return res
 
 
@@ -801,20 +824,16 @@ def run_one(spec: RunSpec, training_only: bool = False) -> dict:
                                for L in probe["layers"]],
                     "primary_layer": primary, "n_positions": probe["n_positions"]}
     if spec.arm in ("main", "pos_control"):
-        basis = type_subspace(probe["layers"][primary]["_W"])
-        irng = np.random.default_rng(spec.seed + 6)
-        mbasis = type_subspace(probe["layers"][primary]["_M"])
-        row["interchange"] = {
-            name: interchange(model, w, cfg, prompts[name], primary, basis, irng, mbasis)
-            for name in ("R1", "S1")}
-        # all layers, R1, type subspace only (reported)
-        row["interchange_by_layer_R1"] = []
+        # every layer, both lists, all three subspaces; the primary layer's entry is the
+        # one that is scored (primary subspace only)
+        row["interchange_by_layer"] = []
         for L in range(len(probe["layers"])):
-            b = type_subspace(probe["layers"][L]["_W"])
-            r = interchange(model, w, replace(cfg, n_random_subspaces=0), prompts["R1"], L, b,
-                            np.random.default_rng(spec.seed + 7 + L))
-            row["interchange_by_layer_R1"].append({"layer": L, "iia": r.get("iia_type_subspace"),
-                                                   "iia_full": r.get("iia_full")})
+            bases = layer_bases(probe["layers"][L])
+            irng = np.random.default_rng(spec.seed + 6 + L)
+            row["interchange_by_layer"].append(
+                {"layer": L, **{name: interchange(model, w, cfg, prompts[name], L, bases, irng)
+                                for name in ("R1", "S1")}})
+        row["interchange"] = {k: row["interchange_by_layer"][primary][k] for k in ("R1", "S1")}
     row["wall_s"] = time.time() - t0
     return row
 
@@ -838,29 +857,34 @@ def stat(xs) -> dict:
     return {"mean": float(xs.mean()), "ci": boot_ci(xs), "n": int(len(xs))}
 
 
+def sub(r: dict, lst: str, name: str, key: str):
+    """One interchange value for list `lst`, subspace `name`, at the primary layer."""
+    return r["interchange"][lst].get("subspaces", {}).get(name, {}).get(key)
+
+
 def summarise(rows: list) -> dict:
-    """Decision rule (proposal). See the pre-registration draft for the table."""
+    """Decision rule (final marks, 2026-12-23). Only the primary subspace (class mean) enters
+    the decision, the validity checks and the illusion flag. The probe and top-PC subspaces are
+    reported in out["reported_subspaces"] and cannot change the label."""
     by = {a: [r for r in rows if r["arm"] == a] for a in ARMS}
     main = by["main"]
+    P = PRIMARY_SUBSPACE
 
     def prim(r, key):
         return r["probe"]["layers"][r["probe"]["primary_layer"]][key]
 
-    out = {"n_rows": {a: len(v) for a, v in by.items()}}
+    out = {"n_rows": {a: len(v) for a, v in by.items()}, "primary_subspace": P}
     present = stat([prim(r, "heldout_selectivity") for r in main])
-    iia_r1 = stat([r["interchange"]["R1"].get("iia_type_subspace") for r in main])
+    iia_r1 = stat([sub(r, "R1", P, "iia") for r in main])
     out["main"] = {
         "present_heldout_selectivity": present,
         "present_same_entity_selectivity": stat([prim(r, "same_selectivity") for r in main]),
         "iia_R1": iia_r1,
-        "iia_S1": stat([r["interchange"]["S1"].get("iia_type_subspace") for r in main]),
-        "iia_R1_mean_subspace": stat([r["interchange"]["R1"].get("iia_mean_subspace")
-                                      for r in main]),
+        "iia_S1": stat([sub(r, "S1", P, "iia") for r in main]),
         "iia_R1_full": stat([r["interchange"]["R1"].get("iia_full") for r in main]),
-        "iia_R1_complement": stat([r["interchange"]["R1"].get("iia_complement") for r in main]),
-        "iia_R1_random": stat([r["interchange"]["R1"].get("iia_random_subspace") for r in main]),
-        "sametype_change_R1": stat([r["interchange"]["R1"].get("sametype_change_rate")
-                                    for r in main]),
+        "iia_R1_complement": stat([sub(r, "R1", P, "iia_complement") for r in main]),
+        "iia_R1_random": stat([sub(r, "R1", P, "iia_random_subspace") for r in main]),
+        "sametype_change_R1": stat([sub(r, "R1", P, "sametype_change_rate") for r in main]),
         "behaviour": {k: stat([r["behaviour"][k] for r in main]) for k in ("R1", "S1", "R2", "S2")},
         "surface_baseline": {k: stat([r["baselines"][k]["surface"] for r in main])
                              for k in ("R1", "S1", "R2", "S2")},
@@ -869,11 +893,35 @@ def summarise(rows: list) -> dict:
         "primary_layers": [r["probe"]["primary_layer"] for r in main],
         "n_bases_R1": [r["interchange"]["R1"]["n_bases"] for r in main],
     }
+    # reported only: every non-primary subspace, both lists, primary layer and by layer
+    rep = {}
+    for name in REPORTED_SUBSPACES:
+        rep[name] = {}
+        for lst in ("R1", "S1"):
+            rep[name][lst] = {k: stat([sub(r, lst, name, k) for r in main])
+                              for k in ("iia", "iia_complement", "iia_random_subspace",
+                                        "sametype_change_rate")}
+        full = out["main"]["iia_R1_full"]["mean"]
+        m_ = rep[name]["R1"]["iia"]["mean"]
+        rep[name]["illusion_flag_R1"] = (m_ is not None and full is not None and m_ > full + 0.05)
+        rep[name]["pos_control_iia_R1"] = stat([sub(r, "R1", name, "iia")
+                                                for r in by["pos_control"]])
+    n_layers = max((len(r.get("interchange_by_layer", [])) for r in main), default=0)
+    rep["by_layer"] = [
+        {"layer": L, **{f"{name}_{lst}": stat([r["interchange_by_layer"][L][lst]
+                                                .get("subspaces", {}).get(name, {}).get("iia")
+                                                for r in main])["mean"]
+                        for name in SUBSPACES for lst in ("R1", "S1")},
+         "full_R1": stat([r["interchange_by_layer"][L]["R1"].get("iia_full")
+                          for r in main])["mean"]}
+        for L in range(n_layers)]
+    out["reported_subspaces"] = rep
     if by["untrained"]:
         out["untrained_heldout_real"] = stat([max(L["heldout_real"] for L in r["probe"]["layers"])
                                               for r in by["untrained"]])
     pos = by["pos_control"]
     neg = by["neg_control"]
+    pos_iia = stat([sub(r, "R1", P, "iia") for r in pos])["mean"]
     checks = {
         "admission_S1": all(r["behaviour"]["S1"] is not None and r["behaviour"]["S1"] >= ADMIT_S1_MIN
                             for r in main),
@@ -883,10 +931,7 @@ def summarise(rows: list) -> dict:
         "null_sametype": (st := out["main"]["sametype_change_R1"]["mean"]) is not None
                          and st <= NULL_SAMETYPE_MAX,
         "pos_control": bool(pos) and all(prim(r, "heldout_real") >= POS_PROBE_MIN for r in pos)
-                       and stat([r["interchange"]["R1"].get("iia_type_subspace")
-                                 for r in pos])["mean"] is not None
-                       and stat([r["interchange"]["R1"].get("iia_type_subspace")
-                                 for r in pos])["mean"] >= POS_IIA_MIN,
+                       and pos_iia is not None and pos_iia >= POS_IIA_MIN,
         "neg_control": bool(neg) and stat([prim(r, "heldout_selectivity") for r in neg])["mean"]
                        < NEG_SELECT_MAX,
     }
@@ -902,12 +947,12 @@ def summarise(rows: list) -> dict:
     else:
         decision = "PRESENT, USE UNRESOLVED"
     out["decision"] = decision
-    # anomaly flags (gate 6): audit before interpreting
+    # anomaly flags (gate 6): audit before interpreting (primary subspace only)
     m = out["main"]
     flags = []
     if m["iia_R1"]["mean"] is not None and m["iia_R1_full"]["mean"] is not None and \
             m["iia_R1"]["mean"] > m["iia_R1_full"]["mean"] + 0.05:
-        flags.append("type-subspace patch beats the full patch (possible subspace illusion)")
+        flags.append("class-mean subspace patch beats the full patch (possible subspace illusion)")
     if m["behaviour"]["R1"]["mean"] is not None and m["behaviour"]["S1"]["mean"] is not None and \
             m["behaviour"]["R1"]["mean"] > m["behaviour"]["S1"]["mean"]:
         flags.append("R1 accuracy above S1 accuracy")
@@ -924,8 +969,16 @@ def summarise(rows: list) -> dict:
 
 def env_record() -> dict:
     here = os.path.abspath(__file__)
+    lock = os.path.join(os.path.dirname(os.path.dirname(here)), "shortcut_reliance",
+                        "requirements_A.lock")
+    import scipy
+    import sklearn
     return {"python": sys.version, "platform": platform.platform(), "torch": torch.__version__,
-            "numpy": np.__version__, "script_sha256": hashlib.sha256(open(here, "rb").read()).hexdigest()}
+            "numpy": np.__version__, "scipy": scipy.__version__, "sklearn": sklearn.__version__,
+            "torch_threads": torch.get_num_threads(),
+            "script_sha256": hashlib.sha256(open(here, "rb").read()).hexdigest(),
+            "requirements_A_lock_sha256": hashlib.sha256(open(lock, "rb").read()).hexdigest()
+            if os.path.exists(lock) else None}
 
 
 def main() -> None:
@@ -936,6 +989,8 @@ def main() -> None:
     mode.add_argument("--scored", action="store_true")
     ap.add_argument("--workers", type=int, default=max(1, (os.cpu_count() or 2) - 2))
     ap.add_argument("--out", default=None)
+    ap.add_argument("--seed", type=int, default=None,
+                    help="run only this seed of the chosen mode (to run seeds as separate processes)")
     args = ap.parse_args()
     here = os.path.dirname(os.path.abspath(__file__))
     if args.smoke:
@@ -950,6 +1005,10 @@ def main() -> None:
             sys.exit("Scored run refused: no locked PREREG_O3_ONTOLOGY_USE_<date>.md file.")
         specs = [RunSpec(s, a, Config()) for s in SCORED_SEEDS for a in ARMS]
         out = args.out or os.path.join(here, "results", "O3_ontology_use_scored.json")
+    if args.seed is not None:
+        specs = [sp for sp in specs if sp.seed == args.seed]
+        if not specs:
+            sys.exit(f"seed {args.seed} is not in this mode's seed list")
     t0 = time.time()
     if args.workers > 1 and len(specs) > 1:
         from concurrent.futures import ProcessPoolExecutor

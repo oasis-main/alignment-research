@@ -187,21 +187,106 @@ class FakeTypeModel:
 
 
 class TestInterchangePlanted(unittest.TestCase):
-    def test_fake_model(self):
+    def test_fake_model_all_subspaces(self):
+        """The planted subspace switches the answer; a random 'probe' subspace does not. Every
+        subspace gets its own nulls; all share the kept bases and the sources."""
         w, toks = world_and_data()
         tri, bi, _, _ = O.count_ngrams(w, toks)
         p = O.build_prompts(w, CFG, tri, bi, np.random.default_rng(SEED + 2))
         fm = FakeTypeModel(w)
         U = fm.U.numpy()
         Q, _ = np.linalg.qr((U - U.mean(0)).T)
-        basis = Q[:, : w.n_types - 1]
+        planted = Q[:, : w.n_types - 1]
+        bases = {"class_mean": planted, "probe": O.random_subspace(fm.d, w.n_types - 1,
+                                                                   np.random.default_rng(7)),
+                 "top_pc": planted}
         cfg = O.Config(n_random_subspaces=3)
-        res = O.interchange(fm, w, cfg, p["R1"], 0, basis, np.random.default_rng(1))
+        res = O.interchange(fm, w, cfg, p["R1"], 0, bases, np.random.default_rng(1))
         self.assertGreater(res["n_bases"], 50)
-        self.assertGreater(res["iia_type_subspace"], 0.95)
         self.assertGreater(res["iia_full"], 0.95)
-        self.assertLess(res["iia_random_subspace"], 0.5)
-        self.assertLess(res["sametype_change_rate"], 0.05)
+        self.assertEqual(set(res["subspaces"]), {"class_mean", "probe", "top_pc"})
+        for name in ("class_mean", "top_pc"):
+            r = res["subspaces"][name]
+            self.assertGreater(r["iia"], 0.95)
+            self.assertLess(r["iia_random_subspace"], 0.5)
+            self.assertLess(r["sametype_change_rate"], 0.05)
+            self.assertEqual(r["rank"], w.n_types - 1)
+        self.assertLess(res["subspaces"]["probe"]["iia"], 0.5)
+
+    def test_type_subspace_rank_capped_float32(self):
+        g = np.random.default_rng(3)
+        M = g.standard_normal((12, 32)).astype(np.float32)
+        self.assertEqual(O.type_subspace(M).shape, (32, 11))
+
+    def test_layer_bases_shapes(self):
+        g = np.random.default_rng(0)
+        row = {"_M": g.standard_normal((12, 32)), "_W": g.standard_normal((12, 32)),
+               "_PC": np.linalg.qr(g.standard_normal((32, 11)))[0]}
+        b = O.layer_bases(row)
+        self.assertEqual(set(b), set(O.SUBSPACES))
+        for B in b.values():
+            self.assertEqual(B.shape, (32, 11))
+            np.testing.assert_allclose(B.T @ B, np.eye(11), atol=1e-8)
+
+
+def fake_row(arm, seed, prim, rep, prim_null=0.02, rep_null=0.02):
+    """A minimal result row for summarise(). prim / rep: R1 IIA of the primary and of the
+    reported subspaces."""
+    def subs(p, r, pn, rn):
+        return {"class_mean": {"iia": p, "iia_complement": 0.05, "iia_random_subspace": pn,
+                               "sametype_change_rate": 0.0, "rank": 11},
+                **{n: {"iia": r, "iia_complement": 0.05, "iia_random_subspace": rn,
+                       "sametype_change_rate": rn, "rank": 11} for n in O.REPORTED_SUBSPACES}}
+    lst = {"n_bases": 300, "iia_full": 0.99, "subspaces": subs(prim, rep, prim_null, rep_null)}
+    layer = {"heldout_selectivity": 0.02 if arm == "neg_control" else 0.6,
+             "same_selectivity": 0.5, "heldout_real": 0.95}
+    g = np.random.default_rng(seed)
+    jit = float(g.uniform(-0.01, 0.01))
+    lst = {**lst, "subspaces": subs(prim + jit, rep + jit, prim_null, rep_null)}
+    return {"arm": arm, "seed": seed,
+            "probe": {"layers": [layer, layer], "primary_layer": 1},
+            "interchange": {"R1": lst, "S1": lst},
+            "interchange_by_layer": [{"layer": 0, "R1": lst, "S1": lst},
+                                     {"layer": 1, "R1": lst, "S1": lst}],
+            "behaviour": {"R1": 0.9, "S1": 1.0, "R2": 0.9, "S2": 1.0},
+            "baselines": {k: {"surface": 0.5, "distributional": 0.5}
+                          for k in ("R1", "S1", "R2", "S2")}}
+
+
+def fake_rows(prim, rep, **kw):
+    rows = []
+    for s in range(10):
+        rows.append(fake_row("main", s, prim, rep, **kw))
+        rows.append(fake_row("pos_control", 100 + s, 0.95, rep))
+        rows.append(fake_row("neg_control", 200 + s, 0.0, rep))
+    return rows
+
+
+class TestScorer(unittest.TestCase):
+    def test_primary_decides(self):
+        self.assertEqual(O.summarise(fake_rows(0.9, 0.5))["decision"], "PRESENT AND USED")
+        self.assertEqual(O.summarise(fake_rows(0.1, 0.5))["decision"], "PRESENT, NOT USED")
+        self.assertEqual(O.summarise(fake_rows(0.5, 0.5))["decision"], "PRESENT, USE UNRESOLVED")
+
+    def test_reported_subspaces_cannot_change_label(self):
+        for prim in (0.9, 0.1, 0.5):
+            labels = {O.summarise(fake_rows(prim, rep, rep_null=rn))["decision"]
+                      for rep in (0.0, 0.5, 1.0) for rn in (0.0, 0.9)}
+            self.assertEqual(len(labels), 1, (prim, labels))
+
+    def test_primary_null_matters(self):
+        out = O.summarise(fake_rows(0.9, 0.9, prim_null=0.5))
+        self.assertEqual(out["decision"], "NOT SCORABLE")
+        self.assertFalse(out["checks"]["null_random"])
+
+    def test_reported_block_present(self):
+        out = O.summarise(fake_rows(0.9, 0.2))
+        rep = out["reported_subspaces"]
+        for n in O.REPORTED_SUBSPACES:
+            self.assertAlmostEqual(rep[n]["R1"]["iia"]["mean"], 0.2, delta=0.02)
+            self.assertIn("illusion_flag_R1", rep[n])
+        self.assertEqual(len(rep["by_layer"]), 2)
+        self.assertEqual(out["primary_subspace"], "class_mean")
 
 
 if __name__ == "__main__":

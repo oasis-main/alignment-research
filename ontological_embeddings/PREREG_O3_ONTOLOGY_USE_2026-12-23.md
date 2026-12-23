@@ -1,25 +1,29 @@
-# PRE-REGISTRATION DRAFT — O3: does a trained model represent the ontology, and does it use it?
+# PRE-REGISTRATION — O3: does a trained model represent the ontology, and does it use it?
 
-> **Status: DRAFT, NOT A PRE-REGISTRATION.** Gate 1 of
-> [`RESEARCH_STANDARD.md`](../RESEARCH_STANDARD.md) is not passed. The claim is EXPLORATORY.
+> **Status: PRE-REGISTERED 2026-12-23 (gate 1), locally committed; not yet pushed.** The claim
+> is EXPLORATORY until all eight gates of [`RESEARCH_STANDARD.md`](../RESEARCH_STANDARD.md) pass.
+> Mike chooses when to push this commit; the push gives the lock an outside timestamp. No scored
+> run may start before this commit exists. A change to a pass mark, the decision rule or a
+> design value after this commit is a new pre-registration, and both get reported.
 > Queue item: AR-012 in the local `.swarm/queue.md` (not published).
 > Source: [handoff 2026-11-28](../PLAN_SHORTCUT_ONTOLOGY_FAITHFULNESS_2026-11-28.md).
 > First draft 2026-11-29. Rewritten 2026-12-18 by Claude Code into the form of the locked A4
 > file, with a full design, the two prompt lists, the science code and its tests.
-> Nothing in this file is final until Mike confirms the "Design choices" list and the pass marks.
+> This file replaces `PREREG_DRAFT_O3_ONTOLOGY_USE_2026-11-29.md` (renamed in the lock commit).
 >
 > **Mike, 2026-12-23 12:12 UTC (Telegram):** design choices and pass marks confirmed as proposed,
 > with two decisions: (i) the class-mean subspace is primary; (ii) the experiment also tests the
 > other candidate subspaces, and the result file interprets each one (see design choice 3).
-> Compute: Mac CPU on the pinned environment, run by Claude Code or Mike (option (a)). Remaining
-> before the lock: the author applies design choice 3 to the code and tests, records the pilot
-> on the pinned environment, and renames and commits this file with the code.
+> Compute: Mac CPU on the pinned environment, run by Claude Code or Mike (option (a)). Mike's
+> words, as quoted by Kolmogorov's session log: "O3 yes, class-mean, (a). Delegation yes".
+> Kolmogorov recorded the decisions in commit `2fba47e`. On 2026-12-23 the author applied
+> design choice 3 to the code and tests, ran the pilot on the pin, and made this lock commit.
 
 ## Lock checklist
 
-Claude Code (the author) renames this file to `PREREG_O3_ONTOLOGY_USE_<date>.md` and commits it
-with the script, on Mike's instruction, before any scored run. The script refuses `--scored`
-until a file with that name exists.
+Claude Code (the author) renamed this file and committed it with the script and its tests on
+2026-12-23, before any scored run. The script refuses `--scored` unless a file named
+`PREREG_O3_ONTOLOGY_USE_<date>.md` exists.
 
 - [x] Prior-art search done 2026-12-18. Results in "Prior art".
 - [x] "Requires the ontology" and "surface statistics" prompt lists written (rules below; code
@@ -30,11 +34,14 @@ until a file with that name exists.
 - [x] Mike sets the pass marks: the proposals are final (2026-12-23). The USED / NOT USED marks
       apply to the class-mean subspace.
 - [x] Seeds fixed and listed: scored 21000-21009, pilot 21900-21901 (confirmed 2026-12-23).
-- [ ] Pilot run on the pilot seeds (training metrics only), before the lock, on the pinned
-      environment. (A sandbox pilot on 2026-12-22, Linux aarch64, torch 2.14.1+cpu, Python 3.11,
-      NOT the pin, gave S1 = S2 = 1.0 on both seeds, 1025 s per run. It is a smoke check only;
-      the lock records the pilot on the pin.)
-- [ ] Code path and SHA-256 of `o3_ontology_use.py` recorded at the lock.
+- [x] Pilot run on the pilot seeds 21900-21901 (training metrics only) on the pinned
+      environment, 2026-12-23. Both seeds pass admission. See "Pilot". (An earlier sandbox pilot
+      on 2026-12-22, Linux aarch64, torch 2.14.1+cpu, Python 3.11, not the pin, gave S1 = S2 =
+      1.0 on both seeds, 1025 s per run. It was a smoke check only.)
+- [x] Code path and SHA-256 recorded: `ontological_embeddings/o3_ontology_use.py`, SHA-256
+      `d9e370d2cf40c4986804619c76464990362697f3ae8cba14fe84ddace4b10d2e`.
+- [x] Design choice 3 (class mean primary; probe and top-PC reported, each with its own nulls)
+      applied to the code and the tests by the author, 2026-12-23.
 - [x] Compute target and environment pin: Mac CPU, `requirements_A.lock`, Python 3.12
       (confirmed 2026-12-23). The clean copy (gate 5) uses the same pin.
 - [x] Author named: Claude Code (design and science code).
@@ -42,6 +49,8 @@ until a file with that name exists.
       independent, Kolmogorov does not edit the science code; the author makes the choice-3
       change.
 - [ ] Decision rule copied into the claim card section of the result file. (Done at result time.)
+- [x] This file renamed and committed, with the script and its tests, before any scored run
+      (2026-12-23).
 
 ## The experiment in plain words
 
@@ -112,7 +121,8 @@ mask admits all 36. Random-init attention is close to uniform over admitted keys
 each class is close to its pair count: 24 / 36 = 66.7%, 6 / 36 = 16.7%. The reported values
 (66.7%, 16.9%, 16.4%) match these counts. So the 66.7% follows by construction from the mask's
 pair counts. It says that the reachability mask admits many pairs. It says nothing about a
-learned ontology. Proposal: record this in the TLTS audit file and close the item without a re-run.
+learned ontology. Design choice 8 (confirmed): close the item without a re-run; the note goes into
+the TLTS audit file in a separate change, because that file is outside this experiment's folder.
 
 ## Design
 
@@ -170,16 +180,28 @@ standardized inputs).
 **Used (interchange intervention on R1).** Base prompt `... e_b r` from R1, kept only if the
 model answers it correctly without a patch. Source prompt `... e_s r` with the same relation and
 prefix length, and tgt(type(e_s), r) ≠ tgt(type(e_b), r). At the primary layer and the key
-entity's position, replace the base residual h_b by h_b + P(h_s − h_b). P projects onto the
-type subspace: the span of the probe's centered class directions (rank 11).
+entity's position, replace the base residual h_b by h_b + P(h_s − h_b). P projects onto a
+type subspace of rank 11 (K − 1). Three subspaces are computed from the same probe walks and the
+same probe-training entities, at each layer:
+
+- **class mean (primary):** the span of the centered mean residual of each type. Only this
+  subspace enters the decision (U), the validity checks, the positive control and the gate 6
+  illusion flag;
+- probe (reported only): the span of the logistic probe's centered class directions;
+- top PC (reported only): the top 11 principal components of all entity-position residuals at
+  that layer (unsupervised).
+
+For each subspace, on R1 and on S1, at every layer (the primary layer's value is the scored one):
 
 - IIA (interchange intervention accuracy) = the fraction of patched bases whose answer is an
-  entity of type tgt(type(e_s), r).
-- Nulls: a random subspace of the same rank (10 draws); a same-type source (another entity of
-  type(e_b); the answer type must not change).
-- References (reported): the full residual at that position; the complement of the type
-  subspace (everything except P).
-- The same on S1 (reported), and IIA by layer on R1 (reported).
+  entity of type tgt(type(e_s), r);
+- its own random-subspace null: a random subspace of the same rank (10 draws);
+- its own same-type null: a source entity of type(e_b), along the same subspace (the answer
+  type must not change);
+- its complement (everything except P), reported.
+
+All subspaces at one layer use the same kept bases and the same sources, so their IIA values are
+paired. The full residual patch at that position is one shared reference value.
 
 **Behaviour.** Accuracy on R1, S1 (answer type) and R2, S2 (allowed relation).
 
@@ -214,7 +236,10 @@ positive-control IIA use the primary class-mean subspace):
 | P passes, U between the marks | **PRESENT, USE UNRESOLVED** |
 
 Reported only: R1 behaviour accuracy minus each baseline; IIA on R1 minus IIA on S1 ("used where
-it must be"); same-entity selectivity; IIA by layer; full and complement patches.
+it must be"); same-entity selectivity; IIA by layer; full and complement patches; and the probe
+and top-PC subspaces, each with its IIA, its own nulls and its own illusion flag, on R1 and S1,
+at the primary layer and by layer. No reported value changes the decision label (a unit test
+checks this).
 
 ### Arms
 
@@ -231,25 +256,26 @@ it must be"); same-entity selectivity; IIA by layer; full and complement patches
 
 | Gate | Check | Pass rule |
 |---|---|---|
-| 2, score dependence | IIA depends on (a) which bases are kept (only correct ones), (b) the rank of P (11 of 128 dimensions), (c) the probe that defines P. Record the kept fraction; report the random-subspace null at the same rank; report IIA by layer. Selectivity depends on the entity split; report the same-entity form too | Reported; a kept fraction below 0.5 is an audit trigger |
+| 2, score dependence | IIA depends on (a) which bases are kept (only correct ones), (b) the rank of P (11 of 128 dimensions), (c) the residuals and labels that define P (class means of the probe-training entities). The reported probe and top-PC subspaces show how much IIA depends on the choice of P. Record the kept fraction; report the random-subspace null at the same rank; report IIA by layer. Selectivity depends on the entity split; report the same-entity form too | Reported; a kept fraction below 0.5 is an audit trigger |
 | 3, negative control | neg_control arm | Mean selectivity < 5 points |
 | 3, positive control | pos_control arm | Probe ≥ 0.90 every seed, mean IIA on R1 ≥ 0.80 |
 | 3, scramble | Random subspace and same-type source | As in the validity table |
 | 4, dumbest baseline | (a) token n-gram tables, backing off to the relation marginal; (b) distributional neighbours: each entity's counts of the relations before and after it, the 10 nearest entities vote (the "path statistics" point of Wang et al. 2024); (c) the type-oracle table (1.0 by construction); (d) the probe on the untrained model | Report model minus (a) and (b) per list. If (b) is ≥ 0.95 on R1, the R1 list does not need a learned type and the "used" result must say so |
 | 5, clean copy | Re-run all 40 runs from a fresh checkout of the lock commit, same environment pin, Mac CPU | Every per-seed statistic within 0.5 points; every decision label the same (CPU runs are expected to be bit-identical, as in A and A2) |
-| 6, anomaly | Type-subspace IIA more than 5 points above the full patch (possible subspace illusion, Makelov et al. 2024); R1 accuracy above S1 accuracy; primary layer 0 in any seed; kept fraction below 0.5 | Audit before interpretation |
+| 6, anomaly | Class-mean subspace IIA more than 5 points above the full patch (possible subspace illusion, Makelov et al. 2024); R1 accuracy above S1 accuracy; primary layer 0 in any seed; kept fraction below 0.5 | Audit before interpretation |
 
 **By construction.** The positive control is used by construction. On R1 a correct answer needs
 type(e), since the pair was never seen, so a model that answers R1 well must hold type
 information somewhere; what is discovered is whether that information sits in a linear
-subspace that the probe finds and that the model's output follows. The control task is at chance
+subspace defined by the type means, and whether the model's output follows it. The control task is at chance
 on held-out entities by construction, so the held-out selectivity is close to "accuracy minus
 1/12".
 
 **What O3 cannot show.** One synthetic world shape, one small architecture, one optimizer. A
 clean "used" result here does not show that a pretrained LM uses an ontology on real text. The
-probe-defined subspace can differ from the subspace the model actually uses; a low IIA with a
-high full-patch IIA means "the probe found the wrong directions", not "the type is not used".
+class-mean subspace can differ from the subspace the model actually uses; a low IIA with a high
+full-patch IIA means "these directions are the wrong ones", not "the type is not used". The two
+reported subspaces are there to show this case.
 
 ## Design choices (confirmed by Mike 2026-12-23)
 
@@ -257,10 +283,9 @@ high full-patch IIA means "the probe found the wrong directions", not "the type 
    entities per type, held-out probability 0.25, walks of 2-5 hops, 100,000 training walks.
 2. Model: 3 layers, width 128, 4 heads, tied vectors, 6,000 steps (values above).
 3. Primary probe: held-out-entity form, primary layer chosen by selectivity. Primary IIA: R1
-   with the probe subspace (the span of the logistic probe's class directions). Option: make
-   the class-mean subspace primary instead, because it caught more of the planted type in the
-   positive control (0.955 against 0.827, see "Code test"). Both are computed; Mike picks the
-   primary one before the lock. Recommendation: the class-mean subspace.
+   with the class-mean subspace. (The 2026-12-18 draft proposed the probe subspace as primary,
+   with the class-mean subspace as an option, because the class-mean subspace caught more of the
+   planted type in the positive control; see "Code test".)
    **Decision (Mike, 2026-12-23):** the class-mean subspace is primary; the decision rule (U),
    the random-subspace and same-type nulls and the positive-control IIA all use it. Mike also
    asked that the experiment test the other subspaces and that the writeup interpret each.
@@ -274,11 +299,12 @@ high full-patch IIA means "the probe found the wrong directions", not "the type 
    (c) the full patch and the complement (already in the draft) as upper and lower references.
    Interpretation, written in the result file for each subspace: high IIA with class-mean but
    not probe means the probe directions are a poor basis for what the model reads (the
-   positive control already shows 0.955 against 0.827); high IIA with the top-PC subspace means
+   positive control shows this, see "Code test"); high IIA with the top-PC subspace means
    type is among the dominant directions; a subspace IIA above the full patch is the illusion
    flag (gate 6) for that subspace. No result of (a) or (b) changes the decision label.
-   Code change by the author (Claude Code), with unit tests, before the lock. (Alternative: learn the subspace with distributed alignment search,
-   Geiger et al. 2024. This adds a trained component and an illusion risk; proposed as a later
+   Code change made by the author (Claude Code) on 2026-12-23, with unit tests (see "Code
+   test"). (Not in this lock: a subspace learned with distributed alignment search, Geiger et
+   al. 2024. This adds a trained component and an illusion risk; proposed as a later
    arm, not in the lock.)
 4. The pass marks and validity checks in the two tables above.
 5. Drop the attention-pattern probe from the primary analysis. The July experiment already
@@ -294,41 +320,75 @@ high full-patch IIA means "the probe found the wrong directions", not "the type 
 
 ## Compute
 
-Estimated from the code test on 2026-12-18 (Mac, one CPU thread per run; see "Code test").
-To be replaced by the pilot's measured times.
+Platform: the Mac of the lock (macOS 15.6.1, Apple arm64, 14 cores), repo `.venv` on the pin,
+one torch thread per process (`OMP_NUM_THREADS=1`). No GPU and no paid compute.
 
-- One main or control run: about 7.7 minutes (training 438 s for 6,000 steps, then the probe
-  and the interchange runs; positive control measured at 462 s in total).
-- 40 runs: about 5 hours in one process, or about 1 hour with 6 processes in parallel. The
-  process pool does not start inside the Claude sandbox, so the run uses `--workers 1` there or
-  runs outside it. Gate 5 doubles this.
-- No GPU and no paid compute. If Mike prefers Modal, the runner is Kolmogorov through Yes Man
-  under INFRA-0015, and a wrapper is needed.
+- Measured: a main-arm training of 6,000 steps takes 481-488 s with two processes in parallel
+  (pilot), and 438 s alone (code test). A full positive-control run (training, probes at four
+  layers, interchange for three subspaces at four layers on R1 and S1, with nulls) took 406 s
+  alone. The probe and interchange part is about 1 minute per run.
+- Expected scored wall time per seed (four arms in one process): main about 9 minutes, positive
+  control about 9, negative control about 8, untrained about 1, so about 27 minutes.
+- Expected scored wall time for the 40 runs: about 4.5 hours in one process; about 1-1.5 hours
+  with `--workers 5` (five processes). The process pool does not start inside the Claude
+  sandbox, so the scored run is started outside it (Mike's terminal, or Claude Code with the
+  sandbox off for that one command). Gate 5 needs the same time again.
+- Command (after the lock commit, from a clean checkout of it):
+  `OMP_NUM_THREADS=1 .venv/bin/python ontological_embeddings/o3_ontology_use.py --scored --workers 5`
+  Output: `ontological_embeddings/results/O3_ontology_use_scored.json`, which records the
+  script SHA-256 and the SHA-256 of `requirements_A.lock`. The result is valid only if both
+  hashes equal the hashes in this file; gate 5 and the independent check compare them.
+
+## Pilot
+
+Run on 2026-12-23, 12:52-13:01 UTC, by Claude Code, on the pinned environment (Python 3.12.4,
+torch 2.15.0, numpy 2.5.5, scipy 1.18.1, scikit-learn 1.9.1; the `.venv` matched every line of
+`requirements_A.lock`, SHA-256 `eedf5a30…84fb8b`), script SHA-256 `d9e370d2…4b10d2e`. Command, one
+process per seed in parallel:
+`.venv/bin/python ontological_embeddings/o3_ontology_use.py --pilot --seed <seed> --workers 1`.
+Main arm only; training metrics only (no R-list, probe or interchange value is computed in pilot
+mode). Merged output: `ontological_embeddings/results/O3_pilot.json`.
+
+| Seed | Wall time | Final loss | S1 accuracy | S2 accuracy | Held-out pairs | R1 / S1 / R2 / S2 prompts |
+|---|---|---|---|---|---|---|
+| 21900 | 481.4 s | 2.292 | 1.0 | 1.0 | 172 | 516 / 516 / 72 / 72 |
+| 21901 | 487.8 s | 2.282 | 1.0 | 1.0 | 177 | 531 / 531 / 72 / 72 |
+
+Both seeds pass the admission check (S1 ≥ 0.95). No design value changed after the pilot.
 
 ## Code test
 
 `ontological_embeddings/o3_ontology_use.py` and `ontological_embeddings/test_o3_ontology_use.py`.
 Run: `.venv/bin/python -m unittest discover -s ontological_embeddings -p "test_o3_*.py"`.
 
-- 14 unit tests pass (2026-12-18). They check the world rules, the prompt-list rules, the
-  surface baseline (1.0 on S1 and S2, below 0.6 on R1), a planted linear type (probe ≥ 0.95,
-  control near chance), the patch mechanics, and an end-to-end interchange on a hand-built model
-  that reads the type from a planted subspace (type-subspace IIA ≥ 0.95, random subspace below
-  0.5, same-type change below 0.05).
+- 20 unit tests pass (2026-12-23, repo `.venv` on the pin). They check the world rules, the
+  prompt-list rules, the surface baseline (1.0 on S1 and S2, below 0.6 on R1), the
+  distributional baseline, a planted linear type (probe ≥ 0.95, control near chance), the patch
+  mechanics, the rank of each subspace (11, also with float32 inputs), an end-to-end interchange
+  on a hand-built model that reads the type from a planted subspace (planted subspace IIA
+  ≥ 0.95 with its own nulls below 0.5 and 0.05; a random "probe" subspace below 0.5), and the
+  scorer: the label follows the class-mean subspace, its random-subspace null can make the run
+  NOT SCORABLE, and no change to the reported subspaces (IIA 0, 0.5 or 1; nulls 0 or 0.9) changes
+  the label.
 - `--smoke` (tiny model, 40 steps, seed 21990) runs all four arms and the scorer without a crash.
-- Code-test seed 21995, full configuration (not a scored or pilot seed). Main arm, training
-  metrics only (the pilot rule): 438 s, final loss 2.28, S1 and S2 accuracy 1.0, so the
-  admission check would pass. No R-list, probe or interchange value of the main arm was
-  computed. Prompt counts: 513 R1, 513 S1, 72 R2, 72 S2.
-- Same seed, positive control, full run (462 s): R1 accuracy 1.0; held-out probe accuracy 1.0
-  at layer 0 and 0.89-0.95 at layers 1-3 (control 0.05-0.07; chance 0.083); IIA on R1 with the
-  probe subspace 0.827, full patch 0.998, complement 0.051, random subspace 0.007, same-type
-  change 0.0. So the instrument works, but the probe subspace catches only part of the planted
-  type direction, and 0.827 is close to the proposed 0.80 mark. A second subspace, the span of
-  the centered class means, was added on 2026-12-18 and is reported next to the probe subspace
-  (see design choice 3). Re-run of the same positive control with that change: IIA on R1
-  with the class-mean subspace 0.955 (S1: 0.947); every other value was identical to the first
-  run, which also shows that the CPU run is deterministic.
+- Defect found and fixed on 2026-12-23 by the smoke run: with float32 residuals, the centered
+  class means could give a basis of rank 12, not 11, because a rounding residue passed the rank
+  threshold. `type_subspace` now caps the rank at K − 1, and a unit test checks this.
+- Code-test seed 21995 (not a scored or pilot seed), full configuration, 2026-12-18. Main arm,
+  training metrics only: 438 s, final loss 2.28, S1 and S2 accuracy 1.0. No R-list, probe or
+  interchange value of the main arm was computed. Prompt counts: 513 R1, 513 S1, 72 R2, 72 S2.
+- Same seed, positive control, with the final code (2026-12-23, 406 s): R1 accuracy 1.0;
+  held-out probe accuracy 1.0 at layer 0 and 0.89-0.95 at layers 1-3 (control 0.05-0.07; chance
+  0.083); primary layer 0. Interchange on R1 (513 of 513 bases kept), full patch 0.998:
+
+  | Subspace | IIA R1 | IIA S1 | Random null R1 | Same-type null R1 | Complement R1 |
+  |---|---|---|---|---|---|
+  | class mean (primary) | 0.955 | 0.961 | 0.010 | 0.000 | 0.000 |
+  | top PC (reported) | 0.899 | 0.875 | 0.005 | 0.000 | 0.053 |
+  | probe (reported) | 0.827 | 0.825 | 0.007 | 0.000 | 0.051 |
+
+  The probe-subspace values equal those of the 2026-12-18 run on the same seed, so the CPU run
+  is deterministic across these code versions for the unchanged parts.
 
 ## Prior art
 
@@ -367,7 +427,7 @@ Method sources:
 - Geiger, Wu, Potts, Icard & Goodman, CLeaR 2024, arXiv 2303.02536: distributed alignment search.
 - Makelov, Lange, Geiger & Nanda, ICLR 2024, arXiv 2311.17030: subspace patching can activate a
   dormant path (the "interpretability illusion"); reply by Wu et al., arXiv 2401.12631. O3's
-  guards: a probe-defined (not optimized) subspace, the random-subspace null, the full-patch
+  guards: a subspace defined by type means (not optimized for the interchange), the random-subspace null, the full-patch
   comparison and the gate 6 flag.
 - Ravichander, Belinkov & Hovy, EACL 2021, arXiv 2005.00719; Elazar et al., TACL, arXiv
   2006.00995 (amnesic probing); Lasri et al., ACL 2022, arXiv 2204.08831 (usage-based probing:
@@ -390,10 +450,13 @@ Represent Hierarchies" (ICML 2026 poster).
 - Independent checker for gates 3-5: Kolmogorov
 - Code path: `ontological_embeddings/o3_ontology_use.py`; tests
   `ontological_embeddings/test_o3_ontology_use.py`
-- Commands: `--smoke`, `--pilot` (training metrics only), `--scored` (refused before the lock)
+- Commands: `--smoke`, `--pilot` (training metrics only), `--scored` (refused before the lock);
+  `--seed <n>` runs one seed of the chosen mode as its own process
+- Script SHA-256 at the lock: `d9e370d2cf40c4986804619c76464990362697f3ae8cba14fe84ddace4b10d2e`
+- Pilot output: `ontological_embeddings/results/O3_pilot.json`
 - Output: `ontological_embeddings/results/O3_ontology_use_scored.json`
 - Seeds: scored 21000-21009; pilot 21900, 21901; smoke 21990; unit tests 21995;
   bootstrap 12345; derived seeds = run seed + 1 (data), + 2 (prompts), + 3 (positive-control
-  vectors), + 4 (training batches), + 5 (probe), + 6 and up (interchange)
+  vectors), + 4 (training batches), + 5 (probe), + 6 + layer (interchange at that layer)
 - Environment pin: `shortcut_reliance/requirements_A.lock` (torch 2.15.0, numpy
   2.5.5, scipy 1.18.1, scikit-learn 1.9.1), Python 3.12
