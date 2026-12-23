@@ -1,6 +1,7 @@
 # PRE-REGISTRATION DRAFT — Experiment A7: does weight decay move shortcut use at 99% agreement?
 
-> **Status: DRAFT 2026-12-17. Not locked.** Nothing in this file is a commitment until Mike
+> **Status: DRAFT 2026-12-17. Not locked.** Design choices and pass marks confirmed by Mike on
+> 2026-12-23; the lock waits only for the Modal wrapper and the rename-and-commit step. Nothing in this file is a commitment until Mike
 > confirms the design choices and the pass marks, and the file is renamed to `PREREG_A7_…` and
 > committed with its code, before any scored run (gate 1 of
 > [`RESEARCH_STANDARD.md`](../RESEARCH_STANDARD.md)).
@@ -11,8 +12,10 @@
 
 ## Lock checklist
 
-- [ ] Mike sets the pass marks (proposals below).
-- [ ] Mike confirms the design choices in "Design choices".
+- [x] Mike sets the pass marks: the proposed decision table is confirmed as written
+      (Telegram, 2026-12-23 12:12 UTC: "A7 yes").
+- [x] Mike confirms the design choices in "Design choices": all five confirmed as written
+      (same message).
 - [x] Seeds fixed and listed: scored 700-739 (40 seeds). No pilot is needed: A7 runs A4's
       unchanged `run_one` on settings that A4 already ran.
 - [x] Scorer written (`shortcut_reliance/a7_decay_at_99.py`, draft SHA-256
@@ -62,7 +65,7 @@ of one seed use the same training and test images, so each d_s is a paired diffe
 | T3 | Dose | The same paired mean for decay 0.1 and decay 0.3 against decay 0. Reported only |
 | T4 | Comparison level | Δ95, the same as T1 at p = 0.95, and the paired difference Δ99 − Δ95. Reported only |
 
-**Proposed decision (from T1 alone):**
+**Decision (from T1 alone; confirmed by Mike 2026-12-23):**
 
 | Condition | Outcome |
 |---|---|
@@ -118,7 +121,7 @@ new A5 levels between 0.99 and 1.0, where the counter-examples are fewer still.
   until the scored run ends. An aborted run is re-run in full from the same run commit.
 - The full run fits inside the 2-hour limit of the Modal approval at 5 GPUs.
 
-## Design choices (proposed; Mike to confirm)
+## Design choices (confirmed by Mike 2026-12-23)
 
 1. 40 new seeds (700-739). A4's seeds 300-309 are not reused, because their result is the reason
    for this test.
