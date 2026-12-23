@@ -7,6 +7,13 @@
 > First draft 2026-11-29. Rewritten 2026-12-18 by Claude Code into the form of the locked A4
 > file, with a full design, the two prompt lists, the science code and its tests.
 > Nothing in this file is final until Mike confirms the "Design choices" list and the pass marks.
+>
+> **Mike, 2026-12-23 12:12 UTC (Telegram):** design choices and pass marks confirmed as proposed,
+> with two decisions: (i) the class-mean subspace is primary; (ii) the experiment also tests the
+> other candidate subspaces, and the result file interprets each one (see design choice 3).
+> Compute: Mac CPU on the pinned environment, run by Claude Code or Mike (option (a)). Remaining
+> before the lock: the author applies design choice 3 to the code and tests, records the pilot
+> on the pinned environment, and renames and commits this file with the code.
 
 ## Lock checklist
 
@@ -18,14 +25,22 @@ until a file with that name exists.
 - [x] "Requires the ontology" and "surface statistics" prompt lists written (rules below; code
       `build_prompts` in `o3_ontology_use.py`).
 - [x] Science code written and unit-tested on synthetic data (see "Code test").
-- [ ] Mike confirms the design choices in "Design choices".
-- [ ] Mike sets the pass marks. Replace each "(proposal)" with the final value.
-- [ ] Seeds fixed and listed (proposal: scored 21000-21009, pilot 21900-21901).
-- [ ] Pilot run on the pilot seeds (training metrics only), before the lock.
+- [x] Mike confirms the design choices in "Design choices" (2026-12-23, with the subspace
+      change in choice 3).
+- [x] Mike sets the pass marks: the proposals are final (2026-12-23). The USED / NOT USED marks
+      apply to the class-mean subspace.
+- [x] Seeds fixed and listed: scored 21000-21009, pilot 21900-21901 (confirmed 2026-12-23).
+- [ ] Pilot run on the pilot seeds (training metrics only), before the lock, on the pinned
+      environment. (A sandbox pilot on 2026-12-22, Linux aarch64, torch 2.14.1+cpu, Python 3.11,
+      NOT the pin, gave S1 = S2 = 1.0 on both seeds, 1025 s per run. It is a smoke check only;
+      the lock records the pilot on the pin.)
 - [ ] Code path and SHA-256 of `o3_ontology_use.py` recorded at the lock.
-- [ ] Compute target and environment pin recorded (proposal: Mac CPU, `requirements_A.lock`).
-- [ ] Author named: Claude Code (design and science code).
-- [ ] Independent checker for gates 3-5 named, not the author (proposal: Kolmogorov).
+- [x] Compute target and environment pin: Mac CPU, `requirements_A.lock`, Python 3.12
+      (confirmed 2026-12-23). The clean copy (gate 5) uses the same pin.
+- [x] Author named: Claude Code (design and science code).
+- [x] Independent checker for gates 3-5 named, not the author: Kolmogorov. To keep the check
+      independent, Kolmogorov does not edit the science code; the author makes the choice-3
+      change.
 - [ ] Decision rule copied into the claim card section of the result file. (Done at result time.)
 
 ## The experiment in plain words
@@ -173,12 +188,13 @@ type subspace: the span of the probe's centered class directions (rank 11).
 Ten scored seeds. Each statistic is the mean over seeds, with a 95% bootstrap interval (10,000
 seed resamples, percentile method, seed 12345).
 
-| # | Statistic | Pass mark (proposal) |
+| # | Statistic | Pass mark (final, 2026-12-23) |
 |---|---|---|
 | P | Held-out-entity probe selectivity at the primary layer | PRESENT if mean ≥ 20 points and lower end ≥ 10 points |
-| U | IIA on R1, type subspace | USED if mean ≥ 0.70 and lower end ≥ 0.60; NOT USED if mean ≤ 0.30 and upper end ≤ 0.40 |
+| U | IIA on R1, class-mean type subspace (primary) | USED if mean ≥ 0.70 and lower end ≥ 0.60; NOT USED if mean ≤ 0.30 and upper end ≤ 0.40 |
 
-Validity checks (all must hold, else NOT SCORABLE; proposal):
+Validity checks (all must hold, else NOT SCORABLE; final, 2026-12-23; the nulls and the
+positive-control IIA use the primary class-mean subspace):
 
 | Check | Rule |
 |---|---|
@@ -235,7 +251,7 @@ clean "used" result here does not show that a pretrained LM uses an ontology on 
 probe-defined subspace can differ from the subspace the model actually uses; a low IIA with a
 high full-patch IIA means "the probe found the wrong directions", not "the type is not used".
 
-## Design choices (proposed; Mike to confirm)
+## Design choices (confirmed by Mike 2026-12-23)
 
 1. World size: 12 types, 6 relations, 3 relations per type, 20 entities per type, 2 end-only
    entities per type, held-out probability 0.25, walks of 2-5 hops, 100,000 training walks.
@@ -244,7 +260,24 @@ high full-patch IIA means "the probe found the wrong directions", not "the type 
    with the probe subspace (the span of the logistic probe's class directions). Option: make
    the class-mean subspace primary instead, because it caught more of the planted type in the
    positive control (0.955 against 0.827, see "Code test"). Both are computed; Mike picks the
-   primary one before the lock. Recommendation: the class-mean subspace. (Alternative: learn the subspace with distributed alignment search,
+   primary one before the lock. Recommendation: the class-mean subspace.
+   **Decision (Mike, 2026-12-23):** the class-mean subspace is primary; the decision rule (U),
+   the random-subspace and same-type nulls and the positive-control IIA all use it. Mike also
+   asked that the experiment test the other subspaces and that the writeup interpret each.
+   Reported only, each on R1 and S1, at the primary layer and by layer, each with its own
+   random-subspace null at the same rank and its own same-type null:
+   (a) the probe subspace (span of the centered logistic-probe class directions; the
+   draft's original primary);
+   (b) the top principal components of the entity-position residuals at that layer, at the
+   same rank (11): an unsupervised subspace that asks whether type sits in the directions of
+   most variance;
+   (c) the full patch and the complement (already in the draft) as upper and lower references.
+   Interpretation, written in the result file for each subspace: high IIA with class-mean but
+   not probe means the probe directions are a poor basis for what the model reads (the
+   positive control already shows 0.955 against 0.827); high IIA with the top-PC subspace means
+   type is among the dominant directions; a subspace IIA above the full patch is the illusion
+   flag (gate 6) for that subspace. No result of (a) or (b) changes the decision label.
+   Code change by the author (Claude Code), with unit tests, before the lock. (Alternative: learn the subspace with distributed alignment search,
    Geiger et al. 2024. This adds a trained component and an illusion risk; proposed as a later
    arm, not in the lock.)
 4. The pass marks and validity checks in the two tables above.
@@ -354,13 +387,13 @@ Represent Hierarchies" (ICML 2026 poster).
 ## Run record
 
 - Author (design and science code): Claude Code
-- Independent checker for gates 3-5: (proposal) Kolmogorov
+- Independent checker for gates 3-5: Kolmogorov
 - Code path: `ontological_embeddings/o3_ontology_use.py`; tests
   `ontological_embeddings/test_o3_ontology_use.py`
 - Commands: `--smoke`, `--pilot` (training metrics only), `--scored` (refused before the lock)
 - Output: `ontological_embeddings/results/O3_ontology_use_scored.json`
-- Seeds (proposal): scored 21000-21009; pilot 21900, 21901; smoke 21990; unit tests 21995;
+- Seeds: scored 21000-21009; pilot 21900, 21901; smoke 21990; unit tests 21995;
   bootstrap 12345; derived seeds = run seed + 1 (data), + 2 (prompts), + 3 (positive-control
   vectors), + 4 (training batches), + 5 (probe), + 6 and up (interchange)
-- Environment pin (proposal): `shortcut_reliance/requirements_A.lock` (torch 2.15.0, numpy
+- Environment pin: `shortcut_reliance/requirements_A.lock` (torch 2.15.0, numpy
   2.5.5, scipy 1.18.1, scikit-learn 1.9.1), Python 3.12
