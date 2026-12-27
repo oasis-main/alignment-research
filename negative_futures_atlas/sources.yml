@@ -1,0 +1,42 @@
+title: "[Source] "
+body:
+  - type: markdown
+    attributes:
+      value: "Public discussion. Paraphrase and link. Omit private data and unpublished testimony. Participation does not enroll you in a study."
+  - type: input
+    id: locator
+    attributes:
+      label: Work, author, link and precise scene or incident identifier
+    validations:
+      required: true
+  - type: dropdown
+    id: type
+    attributes:
+      label: Kind of source
+      options:
+        - Fiction
+        - Criticism
+        - Incident report
+        - Research
+        - Original scenario
+    validations:
+      required: true
+  - type: textarea
+    id: account
+    attributes:
+      label: What happens and who is affected?
+      description: Separate observation from interpretation.
+    validations:
+      required: true
+  - type: textarea
+    id: mechanism
+    attributes:
+      label: Which decision changes whose options? What would reveal the harm?
+  - type: textarea
+    id: rival
+    attributes:
+      label: What is another reading or a case where blocking the action would harm someone?
+  - type: input
+    id: related
+    attributes:
+      label: Related records or conflicting sources

@@ -243,3 +243,7 @@ Publication: the Hodge and TLTS-Compilation papers are self-published preprints 
 submitted to its original venue — ICML 2026 and NeSy 2026 respectively). The Olog thread is
 not being posted: the arXiv posting is on hold, because its headline claims were withdrawn
 (2026-10-23 and 2026-10-27, see [ISSUES.md](ISSUES.md) and [`ontological_embeddings/paper/`](ontological_embeddings/paper/)).
+
+### Negative Futures Atlas v0.3
+
+[Review scope](negative_futures_atlas/REVIEW.md) · [Proposal](negative_futures_atlas/negative-futures-atlas.md) · [Exploratory pilot](negative_futures_atlas/README.md)
