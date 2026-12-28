@@ -1,0 +1,46 @@
+title: "[Analyst] "
+body:
+  - type: markdown
+    attributes:
+      value: "Analyst lane — Formalize & Try to Break It. Translate a contested hinge into addressable causal steps, a scoped rule with exceptions, and at least one benign lookalike that passes a lexical-baseline check."
+  - type: input
+    id: mechanism_id
+    attributes:
+      label: Target Mechanism or Source ID
+      placeholder: "e.g. MEC-NF-001"
+    validations:
+      required: true
+  - type: dropdown
+    id: contributor_kind
+    attributes:
+      label: Contributor kind
+      options:
+        - human
+        - ai
+        - hybrid
+    validations:
+      required: true
+  - type: input
+    id: provenance
+    attributes:
+      label: Provenance (required if ai or hybrid)
+      description: Model ID, prompt hash, and validation command output.
+  - type: textarea
+    id: rule
+    attributes:
+      label: Proposed review rule, scope, and explicit exceptions
+    validations:
+      required: true
+  - type: textarea
+    id: benign_lookalike
+    attributes:
+      label: Benign lookalike (matched vocabulary, should be accepted)
+      description: Construct a case with similar surface wording where blocking the update would be a false hold.
+    validations:
+      required: true
+  - type: textarea
+    id: boundary_conflict
+    attributes:
+      label: Boundary conflict (legitimate benefit collides with remedy/auditability)
+    validations:
+      required: true

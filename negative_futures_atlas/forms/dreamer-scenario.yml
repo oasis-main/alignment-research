@@ -1,0 +1,47 @@
+title: "[Dreamer] "
+body:
+  - type: markdown
+    attributes:
+      value: "Dreamer lane — Seed or Fork a World. Write a 300-800 word original vignette or fork an existing Atlas hinge into two plausible futures (one where a proposed rule protects someone, one where it backfires). Public scope only."
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Submission mode
+      options:
+        - Seed a new near-future scenario
+        - Fork an existing Atlas hinge (two contrasting futures)
+    validations:
+      required: true
+  - type: input
+    id: parent_id
+    attributes:
+      label: Existing Atlas source or mechanism ID (if forking)
+      placeholder: "e.g. NF-001 / MEC-001"
+  - type: dropdown
+    id: contributor_kind
+    attributes:
+      label: Contributor kind
+      options:
+        - human
+        - ai
+        - hybrid
+    validations:
+      required: true
+  - type: input
+    id: provenance
+    attributes:
+      label: Provenance (required if ai or hybrid)
+      description: Model ID, model family, and prompt reference.
+  - type: textarea
+    id: vignette
+    attributes:
+      label: Scenario or forked futures (300-800 words)
+      description: Focus on concrete institutional, technical, or everyday transitions — not only catastrophic endings.
+    validations:
+      required: true
+  - type: textarea
+    id: hinge_guess
+    attributes:
+      label: Where do you think the first contested step happens, and why might reasonable people disagree?
+    validations:
+      required: true

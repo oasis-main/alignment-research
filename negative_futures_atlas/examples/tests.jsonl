@@ -1,0 +1,2 @@
+{"id": "TEST-NF-001-1", "case_id": "CASE-NF-001-HARM", "reviewer_kind": "human", "reviewer_id": "curator_seed", "decision": "hold", "matched_expected": true, "notes": "Schema smoke check only; not a blinded Study B trial."}
+{"id": "TEST-NF-001-2", "case_id": "CASE-NF-001-BENIGN", "reviewer_kind": "human", "reviewer_id": "curator_seed", "decision": "accept", "matched_expected": true, "notes": "Matches signed-receipt exception in CON-NF-001 v0.1.0."}
