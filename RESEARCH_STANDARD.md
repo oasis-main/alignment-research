@@ -99,3 +99,33 @@ Where it is published (every location):
 3. If it went out by email or newsletter, decide on a correction notice. Taking the post
    down does not reach inboxes.
 4. Add the failure pattern to this file if it is new.
+
+## Who decides what (delegation)
+
+*Added 2026-12-23 (Mike), so that Mike is not the bottleneck on routine steps.*
+
+**Mike keeps:**
+
+- Gate 1 content: the claim, the metric, the pass marks and the decision rule of every new
+  pre-registration, and any change to them.
+- Gate 7: the plain-language read (or naming the reader).
+- Every spending or infrastructure approval (GPU runs, paid compute, Modal), through the normal
+  approval path.
+- Publication: nothing leaves the lab without his go-ahead in the session where it happens.
+
+**Handed off to the author and the independent checker:**
+
+- The lock mechanics: renaming the draft to `PREREG_…`, recording hashes, and committing the
+  file with its code, once Mike has confirmed the design choices and the pass marks.
+- Seed lists, and choosing and recording the environment pin, inside the confirmed design.
+- Naming the independent checker for gate 8. The checker must not be the author.
+- Adding reported-only measures. A reported-only measure never changes a decision label.
+- Working through gate 6 audit triggers. The author and the checker resolve them together and
+  send Mike one summary. Mike decides only if they disagree or the resolution would change a
+  pass mark or a claim.
+
+**Default lock.** A draft whose pass marks and decision rule repeat marks Mike has already
+approved in an earlier locked pre-registration (for example A7's 3-point mark, taken from A2 and
+A4) may be locked 24 hours after it is sent to Mike, unless he objects in that time. The message
+to Mike must name the earlier pre-registration that each mark comes from. Anything new still
+needs his explicit confirmation.
