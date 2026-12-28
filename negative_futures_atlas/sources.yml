@@ -2,30 +2,46 @@ title: "[Source] "
 body:
   - type: markdown
     attributes:
-      value: "Public discussion. Paraphrase and link. Omit private data and unpublished testimony. Participation does not enroll you in a study."
+      value: "Public discussion only. Submit published fiction, original scenarios, criticism, or already-public incident reports. Paraphrase and link; omit private data and unpublished personal testimony. Participation does not enroll you in a study."
   - type: input
     id: locator
     attributes:
-      label: Work, author, link and precise scene or incident identifier
+      label: Work, author, link, and precise scene or public incident identifier
     validations:
       required: true
   - type: dropdown
-    id: type
+    id: kind
     attributes:
       label: Kind of source
       options:
         - Fiction
-        - Criticism
-        - Incident report
-        - Research
         - Original scenario
+        - Criticism
+        - Public incident
+        - Research
     validations:
       required: true
+  - type: dropdown
+    id: contributor_kind
+    attributes:
+      label: Contributor kind
+      description: Discovery and counterexamples are open to humans, AIs, and hybrids; human-only agreement studies stay separate.
+      options:
+        - human
+        - ai
+        - hybrid
+    validations:
+      required: true
+  - type: input
+    id: provenance
+    attributes:
+      label: Provenance (required if ai or hybrid)
+      description: Model ID, prompt hash or link, and input reference. Leave blank for human-only submissions.
   - type: textarea
     id: account
     attributes:
       label: What happens and who is affected?
-      description: Separate observation from interpretation.
+      description: Separate observable events from interpretation.
     validations:
       required: true
   - type: textarea
@@ -35,8 +51,8 @@ body:
   - type: textarea
     id: rival
     attributes:
-      label: What is another reading or a case where blocking the action would harm someone?
+      label: What is another reading, or a case where blocking the action would harm someone?
   - type: input
     id: related
     attributes:
-      label: Related records or conflicting sources
+      label: Related Atlas IDs or conflicting sources

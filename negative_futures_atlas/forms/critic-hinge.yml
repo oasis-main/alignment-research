@@ -1,0 +1,56 @@
+title: "[Critic] "
+body:
+  - type: markdown
+    attributes:
+      value: "Critic lane — Contest the Hinge. Point to a specific source or causal step and challenge its framing, baseline, or omission cost. Minority readings are preserved verbatim as first-class records."
+  - type: input
+    id: source_id
+    attributes:
+      label: Target Source ID
+      placeholder: "e.g. SRC-NF-001"
+    validations:
+      required: true
+  - type: input
+    id: target_step_id
+    attributes:
+      label: Target causal step ID (optional if contesting the whole source)
+      placeholder: "e.g. STEP-NF-001-2"
+  - type: dropdown
+    id: stance
+    attributes:
+      label: Stance toward the existing hinge or rule
+      options:
+        - contradicts
+        - qualifies
+        - reframes
+        - supports
+    validations:
+      required: true
+  - type: dropdown
+    id: contributor_kind
+    attributes:
+      label: Contributor kind
+      options:
+        - human
+        - ai
+        - hybrid
+    validations:
+      required: true
+  - type: input
+    id: provenance
+    attributes:
+      label: Provenance (required if ai or hybrid)
+      description: Model ID, model family, and blind-pass note.
+  - type: textarea
+    id: claim
+    attributes:
+      label: Your reading or challenge
+      description: What unstated premise, cultural/legal baseline, or causal ambiguity is missed?
+    validations:
+      required: true
+  - type: textarea
+    id: burden_bearer
+    attributes:
+      label: Who bears the omission cost if the proposed rule blocks the action?
+    validations:
+      required: true
