@@ -2,7 +2,7 @@
 
 Scored run 2026-12-30 on Mac CPU. Design, science code, run and this file: Claude Code.
 **Decision under the locked rule: PRESENT AND USED.** All six validity checks pass. Status:
-EXPLORATORY until all eight gates pass; gates 5, 7 and 8 are open.
+EXPLORATORY until all eight gates pass; gates 7 and 8 are open.
 
 - Pre-registration: [`PREREG_O3V2_ONTOLOGY_USE_2026-12-30.md`](PREREG_O3V2_ONTOLOGY_USE_2026-12-30.md),
   lock commit `38d4ad8`, on GitHub at 15:38:27 UTC. The scored run started at 15:38:34 UTC.
@@ -161,7 +161,7 @@ come, as in version 1 seed 21009. No seed is below the token-table baseline.
 | 2, score dependence | Reported: layer and probe position fixed; kept fraction ≥ 0.94 in every seed |
 | 3, controls | Pass: positive control, negative control, both nulls |
 | 4, dumbest baseline | Reported; the distributional baseline limits the claim |
-| 5, clean copy | Open |
+| 5, clean copy | Pass: all 40 runs again from a fresh clone of the lock commit, same pin, same Mac, 2,803 s. No difference in any of the 12,710 run values and 227 summary values (wall times excluded). Output: [`results/O3V2_ontology_use_clean_copy.json`](results/O3V2_ontology_use_clean_copy.json), SHA-256 `0bc8b267…1966e834` |
 | 6, anomalies | No flag raised |
 | 7, plain-language read | Open: Mike |
 | 8, independent check | Open: Kolmogorov |
