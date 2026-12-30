@@ -14,7 +14,8 @@
 
 ## Lock checklist
 
-- [x] Prior-art search done 2026-12-18. Results in "Prior art".
+- [x] Prior-art search done 2026-12-18, repeated 2026-12-30 on Mike's request. Results in
+      "Prior art".
 - [ ] Mike sets the pass marks. Each mark below is marked "(proposal)".
 - [ ] Mike confirms the design choices in "Design choices (proposed; Mike to confirm)".
 - [x] Model name and revision proposed: `Qwen/Qwen2.5-7B-Instruct` at
@@ -77,7 +78,11 @@ need anyone to read the CoT at all.
    that a CoT is decorative, a monitor can lower its trust in that CoT without reading it.
 3. This needs an open-weights model. Hosted closed models do not return internal activations.
 4. The prior-art search (below) found pre-CoT answer probes and CoT-corruption tests in separate
-   papers, but no paper that links the two item by item. P2 is that link.
+   papers. One 2026 review proposes a test that links the two item by item, but no result of
+   such a test is published. P2 is that test.
+5. Earlier work shows that the model's no-CoT answer already predicts, item by item, whether
+   the CoT matters. So the real question is whether the internal state adds anything to that.
+   F is designed to answer this question.
 
 **What it follows.** Lanham et al. 2023 (the four interventions), and Cox, Kianersi &
 Garriga-Alonso 2026 (the probe position and the finding that the answer is decodable before
@@ -350,6 +355,11 @@ internal state adds to the output probability.
 13. Gate 5 tolerance: 97% answer agreement, 3 points per change rate, same decision labels.
 14. Runner and compute: Modal A100 (40 GB), run by Kolmogorov through Yes Man, under INFRA-0015.
     Pilot on the 80 pilot items before the lock.
+15. **New after the second prior-art search (proposal).** Report, without an effect on the
+    decision: (a) the added-mistake change rate by the relative position of the corrupted step
+    (thirds of the CoT); (b) D with the probe confidence replaced by the relative position of
+    the corrupted step, as one more gate 4 comparison. Reason: Garcia 2026. This needs a small
+    scorer change and a test before the lock.
 
 ## Compute
 
@@ -395,10 +405,16 @@ above, and the model revision. It stops on any difference. It writes `records.js
 
 ## Prior art
 
-Search done 2026-12-18 (web search by a Claude Code sub-agent; Claude Code checked four abstracts
-again: 2603.01437, 2609.25366, 2611.11892, 2611.38628). **P2 is not published as stated.** No
-paper found relates each item's pre-CoT probe confidence to whether an added mistake changes
-that item's answer, and no paper stratifies such a test by the no-CoT answer.
+Two searches. First search 2026-12-18 (web search by a Claude Code sub-agent; Claude Code
+checked four abstracts again: 2603.01437, 2609.25366, 2611.11892, 2611.38628). Second search
+2026-12-30 by Claude Code, on Mike's request, to find what F adds (results in "Second search"
+below; every abstract named there was read by Claude Code).
+
+**Result.** No reported result links each item's pre-CoT probe confidence to whether an added
+mistake changes that item's answer. The idea itself is not new: a July 2026 literature review
+(Wu, Helican Labs) proposes a per-item agreement test between pre-CoT probes (one of them
+"answer already decoded") and behavioural labels that include truncation and mistake insertion.
+The review specifies the test but does not run it.
 
 **Already published, so not new in F:**
 
@@ -406,13 +422,29 @@ that item's answer, and no paper stratifies such a test by the no-CoT answer.
   Qwen2.5-7B-Instruct and on logical deduction (Cox et al. 2026; Ashok & May 2025).
 - At the task level, "decided early" goes with low reliance on the CoT (Lanham et al. 2023;
   Boppana et al. 2026; Jia & Mu 2026).
+- **Per item, the no-CoT answer already predicts the truncation and added-mistake results**
+  (Bentham et al. 2024 report this from Lanham et al.). So a behavioural predictor exists, and a
+  probe must beat it to add anything.
 - Probes can predict whether an added mistake propagates, when they read the activations at
   and after the mistake (Jia & Mu 2026).
+- For multi-step arithmetic, Kudo et al. (2412.01113) find that the answer is not yet computed
+  when the model reads the question. The F probe may therefore fail the admission rule on
+  `arith`. That outcome is expected and is reported.
+- Corruption results depend on where the answer text sits in the CoT (Garcia 2026,
+  2605.10799). F never corrupts the last step, and the model writes a new continuation, but the
+  position of the mistake is still a possible confound (see design choice 15).
 
-**New in F:** (1) the per-item link between pre-CoT probe confidence and the added-mistake
-change rate, with a regenerated continuation; (2) the stratification by the no-CoT answer, and
-the comparison with the model's own no-CoT output probability; (3) one protocol across
-arithmetic, logic and fact recall on one 7B instruction model.
+**New in F (the claim F can make):**
+
+1. The first reported run of the per-item test: pre-CoT probe confidence against the
+   added-mistake change rate, with a regenerated continuation (the test that Wu 2026 proposes
+   for small models and hint-paired items, here on a 7B model and without hints).
+2. **The main contribution:** whether the internal state before the CoT adds anything beyond
+   the model's own no-CoT answer. F tests this twice: inside strata of the no-CoT answer, and
+   against the no-CoT output probability (the P2 qualifier). The Bentham et al. result makes
+   this the question that matters. If the probe adds nothing, a monitor needs no access to
+   activations for this purpose, and that is also a useful result.
+3. One protocol across arithmetic, logic and fact recall on one open 7B instruction model.
 
 Closest papers, and the difference from F:
 
@@ -462,6 +494,53 @@ Other related work (sub-agent read the abstracts; not checked again by Claude Co
   2502.18848 (filler and early answering are the most diagnostic tests); Resck et al. 2026,
   arXiv 2610.22841; Gur-Arieh, Marasović & Geva 2026, arXiv 2605.25052 (the Lanham metrics are
   only weakly valid against ground truth: a caveat for P1 and P3).
+
+### Second search (2026-12-30)
+
+Searches: per-item probe predicts corruption robustness; pre-CoT probe with added mistakes;
+activation monitor predicts whether a CoT carries the answer; work from December 2026. Claude
+Code read each abstract below on arXiv (or the page itself for the review).
+
+- **Wu 2026**, *Mechanistic interpretability and CoT faithfulness: a literature review*,
+  Helican Labs, dated 2026-07-07 (helicanlabs.com). Proposes "Experiment A": two pre-CoT
+  residual-stream probes (will follow the hint; answer already decoded) against behavioural
+  labels from hint shifts, hint verbalization, truncation and mistake insertion, on
+  Qwen2.5-0.5B to 3B-Instruct and R1-Distill-Qwen-1.5B, with Cohen's κ as the measure. The
+  document states that the experiments are specified but not run. **Closest prior idea; no
+  result.** F differs in scale (7B), items (no hints), the measure (change-rate difference
+  between probe-confidence thirds) and the no-CoT strata and output comparison.
+- **Bentham, Stringham & Marasović 2024**, *Chain-of-Thought Unfaithfulness as Disguised
+  Accuracy*, arXiv 2402.14897. Reports that Lanham et al.'s truncation and added-mistake effects
+  correlate with a simpler per-instance measure: whether the answers with and without CoT agree.
+  This is the behavioural baseline that the F strata and qualifier control for.
+- **Garcia 2026**, *The Last Word Often Wins: A Format Confound in Chain-of-Thought Corruption
+  Studies*, arXiv 2605.10799. Corruption sensitivity follows the position of explicit answer
+  text. Recommends a question-only control, a description of the CoT format and a sweep over
+  all positions. F has the question-only control (`t0`); see design choice 15 for position.
+- **Kudo et al. 2024 (rev. 2026)**, *LLMs Faithfully and Iteratively Compute Answers During CoT*,
+  arXiv 2412.01113. Multi-step arithmetic: no answer is computed before the CoT.
+- **Ye et al. 2026**, *Mechanistic Evidence for Faithfulness Decay in Chain-of-Thought
+  Reasoning*, arXiv 2602.11201. Corrupts single steps and measures the drop in answer logit
+  difference; finds a "reasoning horizon" at 70-85% of the chain. No pre-CoT probe in the
+  abstract.
+- **Bhupatiraju & Nyaupane 2026**, *Are Stated Reasoning Steps Causally Load-Bearing?*, arXiv
+  2609.27038. Activation patching at the stated steps (Qwen3-4B, synthetic multi-hop lookups)
+  against behavioural tests on the same items; behavioural tests overstate faithfulness by
+  about 11 points. Activation measure during the CoT, not before it.
+- **Wang et al. 2026**, *From Concept Alignment to Causal Grounding*, arXiv 2609.23065. Shared
+  sparse-autoencoder concepts between the no-CoT and CoT passes, ablated to measure the drop in
+  answer probability. A search snippet says the paper scores only items where the CoT and no-CoT
+  answers agree; the abstract does not say so. No pre-CoT probe, no added mistake.
+- **Parekh & Goyal 2026**, *Drop the Act: Probe-Filtered RL*, arXiv 2605.11467. A probe on
+  activations detects steps after the model has committed, and filters RL rollouts. Probes
+  during the CoT; a training method, not a measurement of single items.
+- **Balsubramani 2026**, *Judging chains of thought before they end*, arXiv 2612.06454
+  (December 2026). Step grades as evidence for the final correctness; no pre-CoT probe and no
+  intervention.
+- Background seen in the same searches, not read in full: Chain-of-Probe (NAACL 2025 Findings,
+  confidence after each step, including before the reasoning); arXiv 2510.22362 (mistake
+  injection with activations at the injected step); arXiv 2602.07470 (interventions on the CoT
+  of reasoning models).
 
 ## Run record
 

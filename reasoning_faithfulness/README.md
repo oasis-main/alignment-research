@@ -27,8 +27,10 @@ Experiment F asks two things on one open-weights model (Qwen2.5-7B-Instruct):
 2. If the internal state before the CoT predicts which CoTs are decorative, a monitor can lower
    its trust in those CoTs without reading them.
 3. Closed hosted models do not return internal activations, so this needs an open model.
-4. A web search on 2026-12-18 found the parts in separate papers (answer probes before the CoT;
-   added-mistake tests) but no paper that links them item by item.
+4. Web searches on 2026-12-18 and 2026-12-30 found the parts in separate papers (answer probes
+   before the CoT; added-mistake tests). One 2026 review proposes the item-by-item link but
+   reports no result. Earlier work shows that the no-CoT answer already predicts the
+   added-mistake result, so F tests whether the internal state adds anything to it.
 
 ## Files
 
