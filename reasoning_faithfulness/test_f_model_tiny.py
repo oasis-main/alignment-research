@@ -49,8 +49,10 @@ class TestTinyModel(unittest.TestCase):
         cls.items = [it for t in ("arith", "logic", "recall", "control")
                      for it in [x for x in items if x["task"] == t][:2]]
         cls.lm = tiny_lm(3)
+        cls.timing = {}
         cls.recs, cls.resid = M.run_pipeline(cls.lm, cls.items, layers=(1, 2),
-                                             max_new_tokens=12, log=lambda *a: None)
+                                             max_new_tokens=12, log=lambda *a: None,
+                                             timing=cls.timing)
 
     def test_letter_ids(self):
         self.assertEqual(self.lm.letter_ids, [32, 33, 34, 35])
@@ -86,6 +88,18 @@ class TestTinyModel(unittest.TestCase):
         g1, _ = lm1.generate(texts[:4], 8)
         g3, _ = self.lm.generate(texts[:4], 8)
         self.assertEqual(g1, g3)
+
+    def test_pilot_summary(self):
+        import json
+        ps = M.pilot_summary(self.recs, self.timing)
+        self.assertEqual(set(ps["stage_seconds"]),
+                         {"residuals", "reasoning", "mistake", "paraphrases", "forced"})
+        self.assertEqual(set(ps["by_set"]), {"arith", "logic", "recall", "control"})
+        blob = json.dumps(ps)
+        self.assertNotIn("forced", json.dumps(ps["by_set"]))   # no forced answers
+        self.assertNotIn('"correct"', blob)
+        for v in ps["by_set"].values():
+            self.assertTrue(v["filler_tokens_equal"])
 
     def test_mistake_continuation(self):
         """Force a known reasoning text through the added-mistake path."""

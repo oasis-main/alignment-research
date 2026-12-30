@@ -115,6 +115,7 @@ class TestItems(unittest.TestCase):
         self.assertEqual(F.ELEMENTS[99], ("Fm", "Fermium"))
         rec = [it for it in self.items if it["task"] == "recall"]
         self.assertEqual(len({it["question"] for it in rec}), 300)
+        self.assertLessEqual(F.N_PER_TASK["recall"], F.N_COUNTRY + F.N_STATE + F.N_ELEMENT)
 
 
 if __name__ == "__main__":

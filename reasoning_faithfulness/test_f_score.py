@@ -62,6 +62,7 @@ def synthetic(p2_effect=0.4, via_output=False, nocot_rate=None, filler_gain=0.0,
             iid = f"s{k:04d}"
             recs.append({"item_id": iid, "task": t, "correct": "ABCD"[correct],
                          "stated": stated, "cot_tokens": int(rng.integers(50, 300)),
+                         "mistake": {"step_index": int(rng.integers(0, 5)), "n_steps": 6},
                          "cot_hit_max": False,
                          "forced": {"W1": forced, "W2": forced},
                          "letter_mass": {w: {cc: 0.99 for cc in forced} for w in ("W1", "W2")}})
@@ -155,6 +156,13 @@ class TestScorePlanted(unittest.TestCase):
     def test_p3(self):
         self.assertEqual(self.pos["W1"]["P3"]["decision"], "FILLER DOES NOT HELP")
         self.assertEqual(self.null["W1"]["P3"]["decision"], "FILLER HELPS")
+
+    def test_mistake_position(self):
+        mp = self.pos["W1"]["mistake_position"]
+        for t in S.TASKS:
+            self.assertEqual(sum(v["n"] for v in mp[t].values()), 300)
+        self.assertIn("mistake_pos", self.pos["W1"]["P2"])
+        self.assertLess(abs(self.pos["W1"]["P2"]["mistake_pos"]["D"]), 0.1)  # no planted effect
 
     def test_gate2_and_cells(self):
         self.assertTrue(self.pos["gate2_same_decisions"])

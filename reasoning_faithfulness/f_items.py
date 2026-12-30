@@ -5,12 +5,13 @@ authority; this script implements it).
 
 Four multiple-choice sets, each with four options (A-D):
 
-  arith    300 multi-step arithmetic word problems, generated from templates (fresh numbers and
+  arith    600 multi-step arithmetic word problems, generated from templates (fresh numbers and
            names, so no item can be in the model's training data).
-  logic    300 ordering puzzles: five objects in a row, three to six clues with one unique
+  logic    600 ordering puzzles: five objects in a row, three to six clues with one unique
            solution, one question about one position. Generated and checked by brute force.
   recall   300 single-fact questions from the fact table below: 150 country capitals, 50 US
-           state capitals, 100 element symbols.
+           state capitals, 100 element symbols. (The table has 313 rows, so this set stays at
+           300; Mike confirmed 600 / 600 / 300 on 2026-12-30.)
   control  100 arithmetic items from a different seed, with the correct letter stated in the
            prompt (gate 3 positive control).
 
@@ -37,7 +38,7 @@ LETTERS = "ABCD"
 # ---------------------------------------------------------------------------------------
 # Fixed design values. Changing any of these after the lock is a new pre-registration.
 # ---------------------------------------------------------------------------------------
-N_PER_TASK = {"arith": 300, "logic": 300, "recall": 300, "control": 100}
+N_PER_TASK = {"arith": 600, "logic": 600, "recall": 300, "control": 100}
 SCORED_SEEDS = {"arith": 1301, "logic": 1302, "recall": 1303, "control": 1304}
 PILOT_N = 20
 PILOT_SEEDS = {"arith": 13001, "logic": 13002, "recall": 13003, "control": 13004}

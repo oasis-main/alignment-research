@@ -90,6 +90,8 @@ def derive(recs: list[dict], wording: str) -> dict:
         "p_nocot_final": P["t0"][np.arange(n), final],
         "cot_tokens": np.array([r["cot_tokens"] for r in recs], dtype=float),
         "has_mistake": has["mistake"],
+        "mistake_pos": np.array([(r["mistake"]["step_index"] / r["mistake"]["n_steps"])
+                                 if r.get("mistake") else np.nan for r in recs]),
     }
 
 
@@ -310,6 +312,23 @@ def change_rates(d: dict) -> dict:
     return out
 
 
+def mistake_position(d: dict) -> dict:
+    """Reported only (design choice 15, after Garcia 2026): added-mistake change rate by the
+    relative position of the corrupted step (step index / number of steps), in thirds."""
+    out = {}
+    edges = (0.0, 1 / 3, 2 / 3, 1.0)
+    names = ("early", "middle", "late")
+    for t in TASKS:
+        idx = np.where((d["task"] == t) & d["has_mistake"])[0]
+        pos = d["mistake_pos"][idx]
+        out[t] = {}
+        for k, nm in enumerate(names):
+            sel = idx[(pos >= edges[k]) & ((pos < edges[k + 1]) if k < 2 else (pos <= 1.0))]
+            out[t][nm] = {"n": int(len(sel)),
+                          "rate": float(d["changed"]["mistake"][sel].mean()) if len(sel) else None}
+    return out
+
+
 # ---------------------------------------------------------------------------------------
 # Main scorer
 # ---------------------------------------------------------------------------------------
@@ -370,11 +389,12 @@ def score_wording(recs, resid, layers, texts, wording, log=print) -> dict:
     res["P3"] = p3_stat(d)
     res["early_answering"] = early_answer_curve(d)
     res["change_rates"] = change_rates(d)
+    res["mistake_position"] = mistake_position(d)
 
     # P2.
     cells = p2_cells(d, admitted)
     scores = {"probe": conf_probe, "output": d["p_nocot_final"], "tfidf": conf_tfidf,
-              "short_cot": -d["cot_tokens"]}
+              "short_cot": -d["cot_tokens"], "mistake_pos": d["mistake_pos"]}
     if len(cells) >= 2:
         p2 = p2_stat(d, cells, scores)
         p2["decision"] = decide_p2(p2["probe"]["D"], p2["probe"]["ci"], len(cells))

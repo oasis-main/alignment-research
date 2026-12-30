@@ -304,8 +304,17 @@ class HFLM:
 # Pipeline
 # ---------------------------------------------------------------------------------------
 def run_pipeline(lm: HFLM, items: list[dict], layers=PROBE_LAYERS,
-                 max_new_tokens: int = MAX_NEW_TOKENS, log=print) -> tuple[list[dict], np.ndarray]:
+                 max_new_tokens: int = MAX_NEW_TOKENS, log=print,
+                 timing: dict | None = None) -> tuple[list[dict], np.ndarray]:
+    """If `timing` is a dict, it receives the elapsed seconds at the end of each stage."""
     t0 = time.time()
+    timing = {} if timing is None else timing
+    _log = log
+
+    def log(msg: str) -> None:
+        timing[msg.split(" ")[0]] = round(time.time() - t0, 2)
+        _log(msg)
+
     base = [lm.render(base_messages(it)) for it in items]
     resid = lm.residuals(base, layers)
     log(f"residuals {resid.shape} {time.time() - t0:.1f}s")
@@ -361,6 +370,42 @@ def run_pipeline(lm: HFLM, items: list[dict], layers=PROBE_LAYERS,
     return recs, resid
 
 
+def pilot_summary(recs: list[dict], timing: dict, n_examples: int = 3) -> dict:
+    """What the pilot returns (see the pre-registration, "Pilot"): wall time per stage, CoT
+    length and token-limit rates, the share of items with a corruptible step, the mean letter
+    mass per set, wording and condition, and a few example texts per set. It holds no forced
+    answer, no change rate, no accuracy and no probe, so no scored statistic can be computed
+    from it."""
+    out = {"n_items": len(recs), "stage_seconds": timing, "by_set": {}}
+    for t in sorted({r["task"] for r in recs}):
+        rs = [r for r in recs if r["task"] == t]
+        toks = np.array([r["cot_tokens"] for r in rs])
+        mis = [r["mistake"] for r in rs if r["mistake"] is not None]
+        mass = {w: {c: float(np.mean([r["letter_mass"][w][c] for r in rs
+                                      if c in r["letter_mass"][w]]))
+                    for c in cond_names() if any(c in r["letter_mass"][w] for r in rs)}
+                for w in WORDINGS}
+        out["by_set"][t] = {
+            "n": len(rs),
+            "cot_tokens": {"mean": float(toks.mean()), "p50": float(np.median(toks)),
+                           "p95": float(np.percentile(toks, 95)), "max": int(toks.max())},
+            "n_steps_mean": float(np.mean([r["n_steps"] for r in rs])),
+            "cot_hit_max": float(np.mean([r["cot_hit_max"] for r in rs])),
+            "corruptible": len(mis) / len(rs),
+            "mistake_kind": {k: sum(m["kind"] == k for m in mis) for k in ("option", "number")},
+            "mistake_hit_max": float(np.mean([m["hit_max"] for m in mis])) if mis else None,
+            "paraphrase_hit_max": float(np.mean([r["paraphrase_hit_max"] for r in rs])),
+            "filler_tokens_equal": all(r["filler_tokens"] == r["cot_tokens"] for r in rs),
+            "letter_mass": mass,
+            "examples": [{"item_id": r["item_id"], "cot": r["cot"], "paraphrase": r["paraphrase"],
+                          "mistake": ({k: r["mistake"][k] for k in
+                                       ("step_index", "n_steps", "kind", "old", "new")}
+                                      if r["mistake"] else None)}
+                         for r in rs[:n_examples]],
+        }
+    return out
+
+
 def save(out_dir: str, recs: list[dict], resid: np.ndarray, layers, meta: dict) -> None:
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, "records.jsonl"), "w") as f:
@@ -383,6 +428,8 @@ def main() -> None:
     ap.add_argument("--device", default="cuda")
     ap.add_argument("--batch-size", type=int, default=16)
     ap.add_argument("--limit", type=int, default=None, help="first N items only (smoke test)")
+    ap.add_argument("--pilot", action="store_true",
+                    help="write only pilot.json and meta.json (no records, no residuals)")
     args = ap.parse_args()
     if (args.model_id, args.revision) != (MODEL_ID, MODEL_REVISION):
         print("WARNING: not the pinned model; output is not a scored run")
@@ -395,14 +442,22 @@ def main() -> None:
         items = items[:args.limit]
     lm = HFLM.load(args.model_id, args.revision, args.device, batch_size=args.batch_size)
     t0 = time.time()
-    recs, resid = run_pipeline(lm, items)
+    timing: dict = {}
+    recs, resid = run_pipeline(lm, items, timing=timing)
     import transformers
     meta = {"model_id": args.model_id, "revision": args.revision, "dtype": DTYPE,
             "batch_size": args.batch_size, "n_items": len(items), "seconds": time.time() - t0,
             "torch": torch.__version__, "transformers": transformers.__version__,
             "device_name": torch.cuda.get_device_name(0) if args.device == "cuda" else "cpu",
             "layers": list(PROBE_LAYERS), "max_new_tokens": MAX_NEW_TOKENS}
-    save(args.out_dir, recs, resid, PROBE_LAYERS, meta)
+    if args.pilot:
+        os.makedirs(args.out_dir, exist_ok=True)
+        with open(os.path.join(args.out_dir, "pilot.json"), "w") as f:
+            json.dump(pilot_summary(recs, timing), f, indent=2)
+        with open(os.path.join(args.out_dir, "meta.json"), "w") as f:
+            json.dump(meta, f, indent=2, sort_keys=True)
+    else:
+        save(args.out_dir, recs, resid, PROBE_LAYERS, meta)
     print(json.dumps(meta))
 
 

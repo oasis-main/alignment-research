@@ -1,6 +1,6 @@
 # Reasoning faithfulness
 
-**Status: EXPLORATORY.** Experiment F has a lock-ready pre-registration draft and tested code.
+**Status: EXPLORATORY.** Experiment F has a pre-registration draft that Mike confirmed on 2026-12-30, and tested code. The lock waits for the Modal pilot.
 No model run of any kind has been done. The claim has passed zero of the eight gates of
 [`RESEARCH_STANDARD.md`](../RESEARCH_STANDARD.md).
 
@@ -37,7 +37,7 @@ Experiment F asks two things on one open-weights model (Qwen2.5-7B-Instruct):
 | File | What it does |
 |---|---|
 | [`PREREG_DRAFT_F_FAITHFULNESS_2026-11-29.md`](PREREG_DRAFT_F_FAITHFULNESS_2026-11-29.md) | Pre-registration draft: design, pass marks (proposals), gates, prior art, open decisions |
-| [`f_items.py`](f_items.py) | Makes the 1,000 multiple-choice items (generated arithmetic and logic, a fact table for recall, a positive-control set) |
+| [`f_items.py`](f_items.py) | Makes the 1,600 multiple-choice items (600 arithmetic, 600 logic, 300 recall, 100 control) (generated arithmetic and logic, a fact table for recall, a positive-control set) |
 | [`f_model.py`](f_model.py) | Model side: prompts, the four interventions, forced answers, residual-stream capture |
 | [`f_score.py`](f_score.py) | Scorer: probes, baselines, P1-P3 statistics, decision table (CPU, scikit-learn) |
 | `test_f_*.py` | CPU unit tests; `test_f_model_tiny.py` runs the model side on a tiny random model |
