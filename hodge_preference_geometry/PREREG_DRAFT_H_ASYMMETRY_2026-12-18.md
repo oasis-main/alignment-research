@@ -14,7 +14,7 @@
 - [x] Decomposition code written and unit-tested on synthetic graphs (`hodge_asymmetry.py`).
 - [ ] Mike confirms where this lives (here, or under the ontology thread as an O1 precursor).
 - [ ] Mike confirms the design choices and sets the share thresholds and the null rule.
-- [ ] Data access settled for Small World of Words (licence below).
+- [ ] Data access settled for Small World of Words (see Data source below).
 - [ ] Embedding models named and pinned (name, revision).
 - [ ] Seeds fixed (proposal: null seeds 23000-23009).
 - [ ] Code path, SHA-256, environment pin recorded. Author and independent checker named.
@@ -116,15 +116,13 @@ the learned metric.
 3. Sparse graph from observed SWOW pairs for H2; dense within-category graphs for H1.
 4. Thresholds and nulls as above.
 5. The hubness-reduced re-analysis is required for the embedding graphs, not optional.
-6. SWOW data stays out of git (licence below): a local path plus a SHA-256 in the result file.
+6. Record the local SWOW file path and its SHA-256 checksum in the result file.
 
-## Data licence
+## Data source
 
-Small World of Words (De Deyne et al. 2019) is released under CC BY-NC-ND 3.0: non-commercial
-research use, no redistribution, no derivative works. The download is from
-smallworldofwords.org (research page), not from GitHub. So neither the raw files nor derived
-matrices go into this public repo. Only the code, the cue list, summary shares and the file
-hash are committed.
+Use Small World of Words (SWOW-EN 2018, De Deyne et al. 2019).
+The research page at smallworldofwords.org provides the data and licence information.
+Record the cue list and summary shares so another researcher can repeat the analysis.
 
 ## Prior art
 
